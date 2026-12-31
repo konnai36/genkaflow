@@ -23,7 +23,6 @@ function rowEmpty(n,s){return '<tr><td colspan="'+n+'" class="data-empty">'+esc(
 function display(viewName){
   view=viewName;
   document.querySelectorAll(".view").forEach(e=>e.hidden=e.id!==view);
-  document.querySelectorAll(".nav").forEach(e=>{e.classList.toggle("active",e.dataset.view===view);e.setAttribute("aria-current",e.dataset.view===view?"page":"false");if(e.dataset.view===view)$("page-title").textContent=e.textContent});
   if(window.GenkaAnalytics)window.GenkaAnalytics.show(view);
 }
 function metric(label,value,sub,cls=""){return '<div class="metric"><small>'+esc(label)+'</small><strong class="'+cls+'">'+esc(value)+'</strong><p>'+esc(sub)+'</p></div>'}
@@ -73,7 +72,6 @@ async function refresh(){
     if(window.GenkaAnalytics)window.GenkaAnalytics.update(r,history);
   }catch(e){if(token===generation)notice(e.message,true)}
 }
-document.querySelectorAll(".nav").forEach(e=>e.addEventListener("click",()=>display(e.dataset.view)));
 month.addEventListener("change",refresh);
 $("trend-range").addEventListener("change",refresh);
 $("monthly-form").elements.code.addEventListener("change",e=>populateMonth(e.target.value));
@@ -87,11 +85,3 @@ submit("product-form",p=>api("products/"+encodeURIComponent(p.code),"PUT",p));
 submit("monthly-form",r=>api("monthly/"+month.value+"/"+encodeURIComponent(r.code),"PUT",{...r,period:month.value}));
 submit("expense-form",e=>api("expenses/"+month.value,"PUT",{...e,period:month.value}));
 $("demo").addEventListener("click",async()=>{if(!confirm("架空のサンプル商品・実績・費用を登録しますか？"))return;try{await api("demo?period="+month.value,"POST");notice("架空サンプルを登録しました");await refresh()}catch(e){notice(e.message,true)}});
-$("manage").href=scoped("/static/directory.html");
-document.querySelector(".brand").href=scoped("/");
-api("directory").then(d=>{
-  $("companyLabel").textContent=d.companies.find(c=>c.code===d.current).name;
-}).catch(e=>notice(e.message,true));
-$("historyLink").href=scoped("/static/history.html");
-$("planLink").href=scoped("/static/plans.html");
-$("decisionLink").href=scoped("/static/decisions.html");

@@ -211,7 +211,7 @@
     }));
     el("sim-reset").addEventListener("click",()=>{controls.forEach(([k])=>setControl(k,0));el("sim-code").value="";scheduleSimulation()});
     el("sim-code").addEventListener("change",scheduleSimulation);
-    document.querySelectorAll(".jump").forEach(b=>b.addEventListener("click",()=>{display(b.dataset.target);window.scrollTo(0,0)}));
+    document.querySelectorAll(".jump").forEach(b=>b.addEventListener("click",()=>{location.hash="view="+b.dataset.target;window.scrollTo(0,0)}));
     document.querySelectorAll(".print-action").forEach(b=>b.addEventListener("click",()=>window.print()));
   }
   function drawActive(){

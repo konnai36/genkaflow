@@ -1,7 +1,6 @@
 "use strict";
 const find = (id) => document.getElementById(id),
   results = find("results");
-find("back").href = "/" + location.search;
 function fail(error) {
   find("status").textContent = error.message;
   scrollTo(0, 0);
@@ -59,7 +58,7 @@ function table(title, columns, rows) {
   return box;
 }
 async function companyInfo() {
-  const d = await call("directory");
+  const d = await window.companyDirectory;
   const c = d.companies.find((c) => c.code === d.current);
   find("status").textContent = c.name + " ／ " + c.closing + "月決算";
   return d;
