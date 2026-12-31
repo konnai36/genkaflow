@@ -5,6 +5,10 @@ const $=id=>document.getElementById(id);
 const month=$("period");
 const local=new Date();
 month.value=local.getFullYear()+"-"+String(local.getMonth()+1).padStart(2,"0");
+const periodKey="genkaflow.period."+(selectedCompany||"default");
+try { month.value=sessionStorage.getItem(periodKey)||month.value; } catch {}
+month.addEventListener("change",()=>{try{if(month.value)sessionStorage.setItem(periodKey,month.value)}catch{}});
+$("latest-month").onclick=async()=>{try{const latest=await api("latest-month");if(!latest.period)return notice("生産・販売実績がありません");month.value=latest.period;month.dispatchEvent(new Event("change"));}catch(e){notice(e.message,true)}};
 const fmt=n=>n===null||n===undefined?"—":new Intl.NumberFormat("ja-JP").format(n);
 const yen=n=>n===null||n===undefined?"—":fmt(n)+" 円";
 const pct=n=>n===null||n===undefined?"—":fmt(n)+"%";
@@ -22,6 +26,7 @@ async function api(path,method="GET",body){
 function rowEmpty(n,s){return '<tr><td colspan="'+n+'" class="data-empty">'+esc(s)+'</td></tr>'}
 function display(viewName){
   view=viewName;
+  window.loadAdvice?.();
   document.querySelectorAll(".view").forEach(e=>e.hidden=e.id!==view);
   if(window.GenkaAnalytics)window.GenkaAnalytics.show(view);
   if(report)window.GenkaRecords?.update(view, products, report);

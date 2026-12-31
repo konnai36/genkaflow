@@ -1,0 +1,9 @@
+CREATE TABLE IF NOT EXISTS ai_usage (
+ id TEXT PRIMARY KEY, billing_month TEXT NOT NULL, period TEXT NOT NULL,
+ stage TEXT NOT NULL, model TEXT NOT NULL, fingerprint TEXT NOT NULL,
+ input_tokens INTEGER NOT NULL DEFAULT 0, output_tokens INTEGER NOT NULL DEFAULT 0,
+ reserved INTEGER NOT NULL, expires BIGINT NOT NULL, usd DOUBLE PRECISION NOT NULL DEFAULT 0,
+ review TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS ai_month_idx ON ai_usage(billing_month);
+CREATE INDEX IF NOT EXISTS ai_review_idx ON ai_usage(fingerprint);

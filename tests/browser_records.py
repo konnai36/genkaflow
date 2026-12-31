@@ -45,6 +45,25 @@ with TemporaryDirectory() as data:
         page = browser.new_page(viewport={"width": 1920, "height": 1080})
         page.route("**/*", proxy)
         page.on("dialog", lambda dialog: dialog.accept())
+        from unittest.mock import patch
+        with patch.dict(os.environ, GENKA_AI_PROVIDER="ollama", GENKA_AI_MODEL="mock"), patch("app.advice.infer",return_value=(21,8,"テスト回答")) as ai:
+            page.goto(URL + "/#view=advice")
+            page.locator("#latest-month").click()
+            expect(page.locator("#period")).to_have_value("2025-05")
+            expect(page.locator("#comparisons")).to_contain_text("400 円")
+            ai.assert_not_called()
+            page.locator("#generate-review").click()
+            expect(page.locator("#review-text")).to_have_text("テスト回答")
+            page.locator("#question").fill("利益は？")
+            page.get_by_role("button", name="AIに聞く").click()
+            expect(page.locator("#answer")).to_contain_text("テスト回答")
+            expect(page.locator("#ai-meter")).to_contain_text("入力 42")
+            page.reload()
+            expect(page.locator("#review-text")).to_have_text("テスト回答")
+            expect(page.locator("#answer")).to_be_empty()
+            assert ai.call_count == 2
+            page.get_by_role("link", name="月次経費").click()
+            expect(page.locator("#expense-form [name=fixed_sga]")).to_have_value("50")
 
         page.goto(URL + "/#view=monthly")
         monthly = page.locator("#monthly-list")

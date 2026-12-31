@@ -177,6 +177,7 @@ window.GenkaRecords = (() => {
     config.render = makeList(config);
     if (!config.form) continue;
     const form = $(config.form);
+    if (config === views.expenses) form.addEventListener("input", () => {form.dataset.dirty = "1";});
     fillForm(config);
     form.querySelector("[data-new]").onclick = () => fillForm(config, null, true);
     submit(config.form, data => {
@@ -192,7 +193,7 @@ window.GenkaRecords = (() => {
         fillForm(config, stored ?? { period, ...(code === undefined ? {} : { code }) });
       });
     }
-    month.addEventListener("change", () => fillForm(config));
+    month.addEventListener("change", () => fillForm(config, config === views.expenses ? config.rows?.find(row => row.period === month.value) : null));
   }
 
   async function update(active, productRows, currentReport) {
@@ -224,6 +225,10 @@ window.GenkaRecords = (() => {
           }
           return row;
         });
+        if (target === views.expenses && !form.dataset.loaded && !form.dataset.dirty) {
+          fillForm(target, target.rows.find(row => row.period === form.elements.period.value));
+          form.dataset.loaded = "1";
+        }
         target.render(target.rows, mayEdit);
       }
     } catch (error) {

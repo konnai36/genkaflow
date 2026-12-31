@@ -10,6 +10,7 @@ import base64
 from contextlib import asynccontextmanager
 from pathlib import Path
 from datetime import date
+from . import advice
 from fastapi import FastAPI, HTTPException, Request, Query
 from fastapi.responses import PlainTextResponse, FileResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -682,3 +683,19 @@ def demo(request: Request, period: str):
             (period, 950000, 25000),
         )
     return {"ok": True}
+
+
+@app.get("/api/advice")
+def advice_status(request: Request, period: str):
+    return advice.status(trend_data(period, 13), request.state.role)
+
+
+@app.post("/api/advice")
+def advice_generate(request: Request, prompt: advice.Prompt):
+    return advice.generate(trend_data(prompt.period, 13), prompt.question, request.state.role)
+
+
+@app.get("/api/latest-month")
+def latest_month():
+    with connect() as db:
+        return db.one("SELECT MAX(period) AS period FROM monthly")
