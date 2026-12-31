@@ -59,3 +59,5 @@ def initialize():
     with connect() as db:
         for statement in SCHEMA:
             db.execute(statement)
+        db.execute("CREATE TABLE IF NOT EXISTS schema_migrations (version TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP)")
+        db.execute("INSERT INTO schema_migrations(version) VALUES (?) ON CONFLICT(version) DO NOTHING", ("001_initial_schema",))
