@@ -281,6 +281,9 @@ GenkaFlow v0.3.0 · 製造業向け統合経営管理システム|GenkaFlow v0.3
 試算結果なし|No simulation result
 商品・合計|Product / total
 A4概要を印刷|Print A4 summary
+合計|Total
+貢献利益 最大|Highest contribution margin
+生産・販売実績の登録後に表示します。|Available after production and sales actuals are recorded.
 データがありません|No data
 会社設定を保存|Save company settings
 全社実績の入力・確定・訂正|Enter, finalize or correct company actuals
@@ -453,7 +456,7 @@ A4概要を印刷|Print A4 summary
       const part = english.get(lookup.slice(2));
       if (part) translated = "/ " + part;
     }
-    if (!translated && lookup.includes(" | ")) {
+    if (!translated && (lookup.startsWith("GenkaFlow | ") || lookup.endsWith(" | GenkaFlow"))) {
       const parts = lookup.split(" | ");
       translated = parts.map(part => english.get(part) || part).join(" | ");
     }
