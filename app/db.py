@@ -134,7 +134,12 @@ def initialize():
                 db.execute(statement)
         for row in db.all("SELECT code FROM companies"):
             setup_company(db, row["code"])
-        for version in ("001_initial_schema", "002_directory", "003_history"):
+        for version in (
+            "001_initial_schema",
+            "002_directory",
+            "003_history",
+            "004_plans",
+        ):
             db.execute(
                 "INSERT INTO schema_migrations(version) VALUES (?) ON CONFLICT(version) DO NOTHING",
                 (version,),

@@ -93,3 +93,4 @@ api("directory").then(d=>{
   $("companyLabel").textContent=d.companies.find(c=>c.code===d.current).name;
 }).catch(e=>notice(e.message,true));
 $("historyLink").href=scoped("/static/history.html");
+$("planLink").href=scoped("/static/plans.html");

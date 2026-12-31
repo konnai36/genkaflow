@@ -30,6 +30,8 @@ app = FastAPI(title="GenkaFlow", version="0.2.0", lifespan=lifespan,
 
 from . import history
 app.include_router(history.router)
+from . import plans
+app.include_router(plans.router)
 app.include_router(router)
 
 @app.middleware("http")
