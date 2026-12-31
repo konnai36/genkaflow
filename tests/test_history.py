@@ -108,3 +108,24 @@ class History(unittest.TestCase):
         self.assertEqual(c.post(url, auth=auth).status_code, 200)
         log = c.get("/api/history").json()["journal"]
         self.assertEqual([r["action"] for r in log[:3]], ["確定", "入力", "再確認待ち"])
+
+    def test_legacy_correction_does_not_infer_segment(self):
+        from app.db import connect
+
+        test_api.ApiTest.product(self)
+        with connect() as db:
+            for p in ("2023-01", "2023-02"):
+                db.execute(
+                    "INSERT INTO monthly VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                    (p, "A", 10, 9, 700, 10, 5, 20, 5, 0, 0),
+                )
+        c = self.client
+        self.assertEqual(
+            c.put("/api/segments", json=dict(code="NOW", name="現行")).status_code, 200
+        )
+        self.assertEqual(c.put("/api/assign/A/NOW").status_code, 200)
+        for p in ("2023-01", "2023-02"):
+            test_api.ApiTest.period(self, p=p)
+        row = c.get("/api/history").json()["drivers"][0]
+        self.assertIsNone(row["mapped"])
+        self.assertIsNone(row["segment"])

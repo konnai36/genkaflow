@@ -234,6 +234,9 @@ def save_monthly(request: Request, period: str, code: str, r: PeriodRecord):
         history.log(db, request, period, "入力", r.model_dump())
         if not db.one("SELECT code FROM products WHERE code=?", (code,)):
             raise HTTPException(404, "商品が登録されていません")
+        existing = db.one(
+            "SELECT code FROM monthly WHERE period=? AND code=?", (period, code)
+        )
         db.execute(
             """INSERT INTO monthly(period,code,produced,sold,price,material,packaging,labor,overhead,outsourcing,variable_sales)
         VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(period,code) DO UPDATE SET
@@ -241,7 +244,8 @@ def save_monthly(request: Request, period: str, code: str, r: PeriodRecord):
         labor=excluded.labor,overhead=excluded.overhead,outsourcing=excluded.outsourcing,variable_sales=excluded.variable_sales""",
             tuple(getattr(r, x) for x in fields),
         )
-        history.capture(db, period, code)
+        if existing is None:
+            history.capture(db, period, code)
         wrong = inventory_check(db, code)
         if wrong:
             raise HTTPException(
