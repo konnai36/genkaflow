@@ -37,9 +37,9 @@
   const shell = document.createElement("div");
   shell.className = "shell";
   main.before(shell);
-  shell.innerHTML = `<button id="menu-open" aria-expanded="false" aria-controls="rail">☰ メニュー</button>
+  shell.innerHTML = `<button id="menu-open" aria-expanded="false" aria-controls="rail" aria-label="メニューを開く">☰ <span>メニュー</span></button>
  <aside id="rail">
- <button id="menu-close">閉じる ×</button>
+ <button id="menu-close" aria-controls="rail">メニューを閉じる ×</button>
  <a class="brand"><span class="mark">G</span><span>GenkaFlow<small>原価・経営管理</small></span></a>
  <label class="tenant">対象会社<select id="company-choice" disabled><option>読込中…</option></select></label>
  <nav aria-label="メインメニュー"></nav></aside>`;
@@ -49,20 +49,54 @@
   const open = document.getElementById("menu-open"),
     close = document.getElementById("menu-close");
   const mobile = matchMedia("(max-width: 760px)");
-  function drawer(show) {
-    show = show && mobile.matches;
-    rail.classList.toggle("expanded", show);
-    open.setAttribute("aria-expanded", String(show));
-    main.inert = show;
-    if (show) close.focus();
-    else if (mobile.matches) open.focus();
+  const storageKey = "genkaflow.menuCollapsed";
+  let collapsed = false;
+  try {
+    collapsed = localStorage.getItem(storageKey) === "1";
+  } catch {
+    // The menu remains usable when browser storage is unavailable.
   }
-  open.onclick = () => drawer(true);
-  close.onclick = () => drawer(false);
-  mobile.onchange = () => drawer(false);
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && main.inert) drawer(false);
+
+  function updateMenu(showDrawer = false) {
+    const overlay = mobile.matches && showDrawer;
+    const hidden = mobile.matches ? !overlay : collapsed;
+    shell.classList.toggle("menu-collapsed", !mobile.matches && collapsed);
+    rail.classList.toggle("expanded", overlay);
+    open.setAttribute("aria-expanded", String(!hidden));
+    main.inert = overlay;
+  }
+
+  function setCollapsed(value) {
+    collapsed = value;
+    try {
+      localStorage.setItem(storageKey, value ? "1" : "0");
+    } catch {
+      // Keep the current state for this page.
+    }
+    updateMenu();
+  }
+
+  open.onclick = () => {
+    if (mobile.matches) updateMenu(true);
+    else setCollapsed(false);
+    close.focus();
+  };
+  close.onclick = () => {
+    if (mobile.matches) updateMenu();
+    else setCollapsed(true);
+    open.focus();
+  };
+  mobile.addEventListener("change", () => {
+    const focusInRail = rail.contains(document.activeElement);
+    const focusOnOpen = document.activeElement === open;
+    updateMenu();
+    if (focusInRail && mobile.matches) open.focus();
+    else if (focusOnOpen && !mobile.matches && !collapsed) close.focus();
   });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && main.inert) close.click();
+  });
+  updateMenu();
   const company = new URLSearchParams(location.search).get("company");
   const query = company ? "?company=" + encodeURIComponent(company) : "";
   const home = "/" + query;
@@ -85,7 +119,9 @@
       a.href = pages.includes(key)
         ? "/static/" + key + ".html" + query
         : home + "#view=" + key;
-      a.onclick = () => drawer(false);
+      a.onclick = () => {
+        if (mobile.matches) close.click();
+      };
       group.append(a);
       links.set(key, a);
     }

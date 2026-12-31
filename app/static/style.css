@@ -145,3 +145,35 @@ input,select{background:#fff;color:var(--ink);border:1px solid #b7c6d9;border-ra
   .trend-canvas { height: 155px; }
   .rank-canvas { height: 226px; }
 }
+
+@media screen and (min-width: 761px) {
+  body { letter-spacing: -0.02em; }
+  input, select, textarea, button { letter-spacing: inherit; }
+  #menu-close {
+    display: block;
+    align-self: flex-end;
+    color: #d8e4f2;
+    background: transparent;
+    border: 1px solid #416281;
+    font-size: 12px;
+    padding: 3px 7px;
+    margin-bottom: 6px;
+  }
+  #menu-close:hover { background: #234970; }
+  .shell.menu-collapsed { grid-template-columns: 38px minmax(0, 1fr); }
+  .menu-collapsed #rail { display: none; }
+  .menu-collapsed #menu-open {
+    display: block;
+    position: sticky;
+    top: 0;
+    align-self: start;
+    min-height: 38px;
+    padding: 0;
+    border: 0;
+    border-radius: 0 0 6px 0;
+    color: white;
+    background: var(--navy);
+  }
+  .menu-collapsed #menu-open:hover { background: #234970; }
+  .menu-collapsed #menu-open span { display: none; }
+}
