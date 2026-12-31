@@ -157,8 +157,8 @@
     const negatives=current.rows.filter(r=>r.contribution<0);
     if(current.rows.length)findings.push(negatives.length?"貢献利益が赤字の商品は"+negatives.length+"件。価格・製造原価・変動販売費を見直す。":"登録された商品に貢献利益の赤字はない。配賦後利益と販売構成を併せて確認する。");
     el("report-findings").innerHTML=findings.slice(0,3).map(x=>'<li>'+esc(x)+'</li>').join("");
-    el("trend-export").href="/api/trend/export?period="+encodeURIComponent(current.period)+"&months=12";
-    el("report-pdf").href="/api/report/pdf?period="+encodeURIComponent(current.period);
+    el("trend-export").href=scoped("/api/trend/export?period="+encodeURIComponent(current.period)+"&months=12");
+    el("report-pdf").href=scoped("/api/report/pdf?period="+encodeURIComponent(current.period));
     const six=hist.slice(-6);
     barChart("report-chart",six.map(x=>monthLabel(x.period)),[{vals:six.map(x=>x.sales),color:colors.blue},{vals:six.map(x=>x.contribution),color:colors.green}],{wide:true});
     horizontal("cost-chart",current.rows.length?costRows:[],"name","value");

@@ -1,4 +1,6 @@
 "use strict";
+const selectedCompany=new URLSearchParams(location.search).get("company");
+function scoped(path){return selectedCompany?path+(path.includes("?")?"&":"?")+"company="+encodeURIComponent(selectedCompany):path}
 const $=id=>document.getElementById(id);
 const month=$("period");
 const local=new Date();
@@ -13,7 +15,7 @@ function notice(s,error=false){const x=$("notice");x.textContent=s;x.className=e
 async function api(path,method="GET",body){
   const options={method,headers:{"X-Genka-Request":"1"}};
   if(body!==undefined){options.headers["Content-Type"]="application/json";options.body=JSON.stringify(body)}
-  const res=await fetch("/api/"+path,options);
+  const res=await fetch(scoped("/api/"+path),options);
   if(!res.ok){let detail;try{detail=(await res.json()).detail}catch{}throw Error(typeof detail==="string"?detail:detail?JSON.stringify(detail):"通信エラー "+res.status)}
   return res.json();
 }
@@ -41,7 +43,7 @@ function renderReport(){
   $("breakeven").innerHTML='<p class="big">'+esc(yen(be))+'</p>'+line("実績売上",ready?yen(t.sales):"—")+line("分岐点との差額",yen(diff),sign(diff))+'<p class="status-text '+sign(diff)+'">'+esc(be===null?"計算には正の貢献利益と月次経費が必要です。":diff>=0?"損益分岐点を上回っています。":"損益分岐点を下回っています。")+'</p><p class="note">営業損益ベース。金融費用を含みません。</p>';
   $("profit-rows").innerHTML=report.rows.length?report.rows.map(r=>'<tr><td><strong>'+esc(r.name)+'</strong><span class="subtext">'+esc(r.code)+'</span></td><td class="num">'+fmt(r.sold)+'</td><td class="num">'+fmt(r.sales)+'</td><td class="num '+sign(r.contribution)+'">'+fmt(r.contribution)+'</td><td class="num">'+pct(r.contribution_rate)+'</td><td class="num '+sign(r.allocated_profit)+'">'+(report.expense_entered?fmt(r.allocated_profit):"—")+'</td><td class="num">'+fmt(r.closing_qty)+'</td></tr>').join(""):rowEmpty(7,"対象月の生産・販売実績がありません");
   $("inventory-rows").innerHTML=report.inventory.map(r=>'<tr><td>'+esc(r.code)+'</td><td>'+esc(r.name)+'</td><td class="num">'+fmt(r.opening_qty)+'</td><td class="num">'+fmt(r.closing_qty)+'</td></tr>').join("")||rowEmpty(4,"商品がありません");
-  $("export").href="/api/export?period="+encodeURIComponent(month.value);
+  $("export").href=scoped("/api/export?period="+encodeURIComponent(month.value));
 }
 function renderProducts(){
   $("product-rows").innerHTML=products.map((p,i)=>'<tr><td>'+esc(p.code)+'</td><td>'+esc(p.name)+'</td><td class="num">'+fmt(p.opening_qty)+'</td><td><button class="secondary edit-product" data-index="'+i+'">編集</button></td></tr>').join("")||rowEmpty(4,"商品がありません");
@@ -85,3 +87,8 @@ submit("product-form",p=>api("products/"+encodeURIComponent(p.code),"PUT",p));
 submit("monthly-form",r=>api("monthly/"+month.value+"/"+encodeURIComponent(r.code),"PUT",{...r,period:month.value}));
 submit("expense-form",e=>api("expenses/"+month.value,"PUT",{...e,period:month.value}));
 $("demo").addEventListener("click",async()=>{if(!confirm("架空のサンプル商品・実績・費用を登録しますか？"))return;try{await api("demo?period="+month.value,"POST");notice("架空サンプルを登録しました");await refresh()}catch(e){notice(e.message,true)}});
+$("manage").href=scoped("/static/directory.html");
+document.querySelector(".brand").href=scoped("/");
+api("directory").then(d=>{
+  $("companyLabel").textContent=d.companies.find(c=>c.code===d.current).name;
+}).catch(e=>notice(e.message,true));

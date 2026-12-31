@@ -2,7 +2,8 @@ import os
 import re
 import csv
 import io
-import secrets
+from .directory import router, identity, tenant
+from starlette.concurrency import run_in_threadpool
 import base64
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -27,6 +28,8 @@ async def lifespan(app):
 app = FastAPI(title="GenkaFlow", version="0.2.0", lifespan=lifespan,
               docs_url=None, redoc_url=None, openapi_url=None)
 
+app.include_router(router)
+
 @app.middleware("http")
 async def protect(request: Request, call_next):
     if request.url.path != "/healthz":
@@ -34,11 +37,18 @@ async def protect(request: Request, call_next):
         try:
             scheme, encoded = auth.split(" ",1)
             user, password = base64.b64decode(encoded, validate=True).decode().split(":",1)
-            ok = scheme.lower()=="basic" and secrets.compare_digest(user.encode(),os.getenv("GENKA_USER","admin").encode()) and secrets.compare_digest(password.encode(),os.getenv("GENKA_PASSWORD","").encode())
+            ok = await run_in_threadpool(identity,user,password,request.query_params.get("company")) if scheme.lower()=="basic" else None
         except (ValueError, UnicodeError):
-            ok = False
+            ok = None
+        if ok is False:
+            return PlainTextResponse("会社へのアクセス不可",status_code=403)
         if not ok:
             return PlainTextResponse("認証が必要です",status_code=401,headers={"WWW-Authenticate":'Basic realm="GenkaFlow", charset="UTF-8"'})
+        company,request.state.role=ok
+        tenant.set(company)
+        request.state.login=user
+        if request.method!="GET" and request.state.role in ("viewer","reviewer"):
+            return PlainTextResponse("閲覧専用",status_code=403)
         # Prevent cross-origin browser submissions using cached Basic credentials.
         if request.method in ("POST","PUT","PATCH","DELETE") and request.headers.get("x-genka-request") != "1":
             return PlainTextResponse("Invalid request",status_code=403)
