@@ -1,0 +1,216 @@
+import os
+import re
+import csv
+import io
+import secrets
+import base64
+from contextlib import asynccontextmanager
+from pathlib import Path
+from datetime import date
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import PlainTextResponse, FileResponse, Response
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field, ConfigDict, field_validator
+from .db import connect, initialize
+from .calculations import calculate, inventory_check
+
+STATIC = Path(__file__).parent / "static"
+PERIOD_RE = re.compile(r"^[12][0-9]{3}-(0[1-9]|1[0-2])$")
+MAX_VALUE = 1_000_000
+
+@asynccontextmanager
+async def lifespan(app):
+    if len(os.getenv("GENKA_PASSWORD", "")) < 12:
+        raise RuntimeError("GENKA_PASSWORD must have at least 12 characters")
+    initialize()
+    yield
+
+app = FastAPI(title="GenkaFlow", version="0.1.0", lifespan=lifespan,
+              docs_url=None, redoc_url=None, openapi_url=None)
+
+@app.middleware("http")
+async def protect(request: Request, call_next):
+    if request.url.path != "/healthz":
+        auth = request.headers.get("authorization","")
+        try:
+            scheme, encoded = auth.split(" ",1)
+            user, password = base64.b64decode(encoded, validate=True).decode().split(":",1)
+            ok = scheme.lower()=="basic" and secrets.compare_digest(user.encode(),os.getenv("GENKA_USER","admin").encode()) and secrets.compare_digest(password.encode(),os.getenv("GENKA_PASSWORD","").encode())
+        except (ValueError, UnicodeError):
+            ok = False
+        if not ok:
+            return PlainTextResponse("認証が必要です",status_code=401,headers={"WWW-Authenticate":'Basic realm="GenkaFlow", charset="UTF-8"'})
+        # Prevent cross-origin browser submissions using cached Basic credentials.
+        if request.method in ("POST","PUT","PATCH","DELETE") and request.headers.get("x-genka-request") != "1":
+            return PlainTextResponse("Invalid request",status_code=403)
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"]="nosniff"
+    response.headers["X-Frame-Options"]="DENY"
+    response.headers["Referrer-Policy"]="no-referrer"
+    response.headers["Cache-Control"]="no-store"
+    response.headers["Content-Security-Policy"]="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+    return response
+
+app.mount("/static",StaticFiles(directory=STATIC),name="static")
+
+@app.get("/")
+def home():
+    return FileResponse(STATIC / "index.html")
+
+@app.get("/healthz")
+def health():
+    with connect() as db:
+        db.execute("SELECT 1")
+    return {"status":"ok"}
+
+class Product(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    code: str = Field(min_length=1,max_length=40,pattern=r"^[A-Za-z0-9_-]+$")
+    name: str = Field(min_length=1,max_length=100)
+    opening_qty: int = Field(ge=0,le=MAX_VALUE)
+    @field_validator("name")
+    @classmethod
+    def trim(cls,v):
+        if not v.strip(): raise ValueError("商品名を入力してください")
+        return v.strip()
+
+class PeriodRecord(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    period: str
+    code: str
+    produced: int = Field(ge=0,le=MAX_VALUE)
+    sold: int = Field(ge=0,le=MAX_VALUE)
+    price: int = Field(ge=0,le=MAX_VALUE)
+    material: int = Field(ge=0,le=MAX_VALUE)
+    packaging: int = Field(ge=0,le=MAX_VALUE)
+    labor: int = Field(ge=0,le=MAX_VALUE)
+    overhead: int = Field(ge=0,le=MAX_VALUE)
+    outsourcing: int = Field(ge=0,le=MAX_VALUE)
+    variable_sales: int = Field(ge=0,le=MAX_VALUE)
+
+class Expense(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    period: str
+    fixed_sga: int = Field(ge=0,le=10**15)
+    interest: int = Field(ge=0,le=10**15)
+
+def period_value(p):
+    if not PERIOD_RE.fullmatch(p): raise HTTPException(422,"年月はYYYY-MM形式です")
+    return p
+
+def acquire_write_lock(db):
+    if db.pg:
+        db.execute("SELECT pg_advisory_xact_lock(7041201)")
+    else:
+        db.execute("BEGIN IMMEDIATE")
+
+@app.get("/api/products")
+def products():
+    with connect() as db:
+        return db.all("SELECT * FROM products ORDER BY code")
+
+@app.put("/api/products/{code}")
+def save_product(code: str, p:Product):
+    if code!=p.code: raise HTTPException(400,"商品コードが一致しません")
+    with connect() as db:
+        acquire_write_lock(db)
+        db.execute("""INSERT INTO products(code,name,opening_qty) VALUES(?,?,?)
+                    ON CONFLICT(code) DO UPDATE SET name=excluded.name, opening_qty=excluded.opening_qty""",
+                   (p.code,p.name,p.opening_qty))
+        wrong=inventory_check(db,code)
+        if wrong: raise HTTPException(409,f"{wrong}の在庫がマイナスになります")
+    return p
+
+@app.get("/api/monthly")
+def monthly(period:str):
+    period_value(period)
+    with connect() as db:
+        return db.all("SELECT * FROM monthly WHERE period=? ORDER BY code",(period,))
+
+@app.put("/api/monthly/{period}/{code}")
+def save_monthly(period:str,code:str,r:PeriodRecord):
+    period_value(period)
+    if (r.period,r.code)!=(period,code): raise HTTPException(400,"年月・商品コードが一致しません")
+    fields=("period","code","produced","sold","price","material","packaging","labor","overhead","outsourcing","variable_sales")
+    with connect() as db:
+        acquire_write_lock(db)
+        if not db.one("SELECT code FROM products WHERE code=?",(code,)): raise HTTPException(404,"商品が登録されていません")
+        db.execute("""INSERT INTO monthly(period,code,produced,sold,price,material,packaging,labor,overhead,outsourcing,variable_sales)
+        VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(period,code) DO UPDATE SET
+        produced=excluded.produced,sold=excluded.sold,price=excluded.price,material=excluded.material,packaging=excluded.packaging,
+        labor=excluded.labor,overhead=excluded.overhead,outsourcing=excluded.outsourcing,variable_sales=excluded.variable_sales""",
+                   tuple(getattr(r,x) for x in fields))
+        wrong=inventory_check(db,code)
+        if wrong: raise HTTPException(409,f"{wrong}の在庫がマイナスになります。生産数・販売数・初期在庫を確認してください。")
+    return r
+
+@app.get("/api/expenses")
+def get_expense(period:str):
+    period_value(period)
+    with connect() as db:
+        return db.one("SELECT * FROM expenses WHERE period=?",(period,))
+
+@app.put("/api/expenses/{period}")
+def save_expense(period:str,r:Expense):
+    period_value(period)
+    if r.period!=period: raise HTTPException(400,"年月が一致しません")
+    with connect() as db:
+        acquire_write_lock(db)
+        db.execute("""INSERT INTO expenses(period,fixed_sga,interest) VALUES(?,?,?)
+        ON CONFLICT(period) DO UPDATE SET fixed_sga=excluded.fixed_sga,interest=excluded.interest""",
+                   (period,r.fixed_sga,r.interest))
+    return r
+
+def report_data(period):
+    period_value(period)
+    with connect() as db:
+        if db.pg:
+            db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+        else:
+            db.execute("BEGIN")
+        products=db.all("SELECT * FROM products ORDER BY code")
+        records=db.all("SELECT * FROM monthly WHERE period<=? ORDER BY period,code",(period,))
+        exp=db.one("SELECT * FROM expenses WHERE period=?",(period,))
+    return calculate(products,records,exp,period)
+
+@app.get("/api/report")
+def report(period:str):
+    return report_data(period)
+
+@app.get("/api/periods")
+def periods():
+    with connect() as db:
+        return [r["period"] for r in db.all("SELECT period FROM monthly UNION SELECT period FROM expenses ORDER BY period DESC")]
+
+@app.get("/api/export")
+def export(period:str):
+    r=report_data(period)
+    out=io.StringIO()
+    writer=csv.writer(out)
+    writer.writerow(["商品コード","商品名","生産数","販売数","製造単価","売上高","販売分変動原価","変動販売費","貢献利益","固定費・金利配賦","配賦後利益","期末在庫数"])
+    def safe(s):
+        return "'"+s if isinstance(s,str) and s[:1] in ("=","+","-","@","\t","\r") else s
+    for x in r["rows"]:
+        writer.writerow([safe(x[k]) if r["expense_entered"] or k not in ("allocated_fixed","allocated_profit") else "" for k in ("code","name","produced","sold","unit_cost","sales","cost","variable_sales_total","contribution","allocated_fixed","allocated_profit","closing_qty")])
+    return Response(out.getvalue().encode("utf-8-sig"),media_type="text/csv",
+                    headers={"Content-Disposition":f'attachment; filename="genka-{period}.csv"'})
+
+@app.post("/api/demo")
+def demo(period:str):
+    period_value(period)
+    # Entire demo is fictional, never copies uploaded spreadsheets.
+    with connect() as db:
+        acquire_write_lock(db)
+        if db.one("SELECT code FROM products LIMIT 1") or db.one("SELECT period FROM expenses LIMIT 1"):
+            raise HTTPException(409,"サンプルは空のデータベースだけに投入できます")
+        demo_rows=[
+            ("D-001","サンプル A",160,980,920,1400,230,80,120,70,20,30),
+            ("D-002","サンプル B",90,520,490,2100,440,180,190,110,40,60),
+            ("D-003","サンプル C",30,750,710,850,280,110,140,100,45,45),
+            ("D-004","サンプル D",70,300,270,3200,820,200,250,170,90,80)]
+        for code,name,opening,produced,sold,price,material,packaging,labor,overhead,outsourcing,variable_sales in demo_rows:
+            db.execute("INSERT INTO products(code,name,opening_qty) VALUES(?,?,?)",(code,name,opening))
+            db.execute("INSERT INTO monthly(period,code,produced,sold,price,material,packaging,labor,overhead,outsourcing,variable_sales) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+            (period,code,produced,sold,price,material,packaging,labor,overhead,outsourcing,variable_sales))
+        db.execute("INSERT INTO expenses(period,fixed_sga,interest) VALUES(?,?,?)",(period,950000,25000))
+    return {"ok":True}

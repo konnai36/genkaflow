@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GenkaFlow | 原価・経営管理</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <div class="shell">
+    <aside>
+      <a class="brand" href="/"><span class="mark">G</span><span>GenkaFlow<small>原価・経営管理</small></span></a>
+      <nav aria-label="メニュー">
+        <button class="nav active" data-view="dashboard">ダッシュボード</button>
+        <button class="nav" data-view="products">商品マスター</button>
+        <button class="nav" data-view="monthly">生産・販売入力</button>
+        <button class="nav" data-view="expenses">月次経費</button>
+        <button class="nav" data-view="inventory">在庫数量</button>
+      </nav>
+      <div class="aside-foot">GenkaFlow v0.1<br>管理会計・試行版</div>
+    </aside>
+    <main>
+      <header><div><p class="eyebrow">経営管理</p><h1 id="page-title">ダッシュボード</h1></div>
+        <div class="period-control"><label for="period">対象年月</label><input type="month" id="period" value="2026-12"></div>
+      </header>
+      <div id="notice" role="status" aria-live="polite" hidden></div>
+      <section class="view" id="dashboard">
+        <div id="empty" class="empty" hidden><div><h2>経営データを登録しましょう</h2><p>商品を登録して生産・販売数量と月次経費を入力すると、採算が自動計算されます。</p></div><button id="demo" class="primary">架空サンプルを投入</button></div>
+        <div class="metrics" id="metrics"></div>
+        <div class="dashboard-grid">
+          <article class="panel"><div class="panel-heading"><div><h2>利益構造</h2><p>月次管理会計</p></div></div><div id="structure"></div></article>
+          <article class="panel"><div class="panel-heading"><div><h2>損益分岐点</h2><p>変動費率を一定とする試算</p></div></div><div id="breakeven"></div></article>
+        </div>
+        <article class="panel"><div class="panel-heading"><div><h2>商品別採算</h2><p>固定費・金利は販売数量による配賦</p></div><a id="export" class="secondary" href="#">CSV出力</a></div>
+          <div class="table-scroll"><table><thead><tr><th>商品</th><th class="num">販売数</th><th class="num">売上高</th><th class="num">貢献利益</th><th class="num">貢献利益率</th><th class="num">配賦後利益</th><th class="num">期末在庫</th></tr></thead><tbody id="profit-rows"></tbody></table></div>
+          <p class="note">販売数量×標準単価で計算する管理会計です。会計上の純利益・在庫評価額ではありません。</p>
+        </article>
+      </section>
+      <section class="view" id="products" hidden>
+        <article class="panel"><h2>商品登録・変更</h2><p class="note">初期在庫は登録済みの全月次データより前の在庫数量です。</p>
+        <form id="product-form" class="form-grid">
+          <label>商品コード<input name="code" required maxlength="40" pattern="[A-Za-z0-9_-]+" placeholder="P-001"></label>
+          <label>商品名<input name="name" required maxlength="100" placeholder="商品名"></label>
+          <label>初期在庫数<input name="opening_qty" required type="number" min="0" step="1" value="0"></label>
+          <div class="actions"><button class="primary" type="submit">保存</button><button class="secondary" type="reset">クリア</button></div>
+        </form></article>
+        <article class="panel"><h2>商品一覧</h2><div class="table-scroll"><table><thead><tr><th>商品コード</th><th>商品名</th><th class="num">初期在庫</th><th>操作</th></tr></thead><tbody id="product-rows"></tbody></table></div></article>
+      </section>
+      <section class="view" id="monthly" hidden>
+        <article class="panel"><h2>生産・販売実績</h2><p class="note">同じ商品・年月は上書き更新されます。原価は1個当たりの円額です。</p>
+        <form id="monthly-form" class="form-grid">
+          <label class="span">商品<select name="code" required></select></label>
+          <label>生産数量<input name="produced" type="number" min="0" step="1" value="0" required></label>
+          <label>販売数量<input name="sold" type="number" min="0" step="1" value="0" required></label>
+          <label>平均販売単価（円）<input name="price" type="number" min="0" step="1" value="0" required></label>
+          <label>原材料費（円/個）<input name="material" type="number" min="0" step="1" value="0" required></label>
+          <label>資材・包装費（円/個）<input name="packaging" type="number" min="0" step="1" value="0" required></label>
+          <label>労務費（円/個）<input name="labor" type="number" min="0" step="1" value="0" required></label>
+          <label>製造経費（円/個）<input name="overhead" type="number" min="0" step="1" value="0" required></label>
+          <label>外注費（円/個）<input name="outsourcing" type="number" min="0" step="1" value="0" required></label>
+          <label>変動販売費（円/個）<input name="variable_sales" type="number" min="0" step="1" value="0" required></label>
+          <div class="actions"><button class="primary" type="submit">月次実績を保存</button></div>
+        </form></article>
+        <article class="panel"><h2>登録済み実績</h2><div class="table-scroll"><table><thead><tr><th>商品</th><th class="num">生産</th><th class="num">販売</th><th class="num">販売単価</th><th class="num">製造単価</th><th>操作</th></tr></thead><tbody id="monthly-rows"></tbody></table></div></article>
+      </section>
+      <section class="view" id="expenses" hidden><article class="panel"><h2>期間固定費・金融費用</h2><p class="note">対象月の販売費・管理費（固定費分）と支払金利を登録します。商品単価に含めた費用は二重計上しないでください。</p>
+        <form id="expense-form" class="form-grid">
+          <label>固定販売管理費（円）<input name="fixed_sga" type="number" min="0" step="1" value="0" required></label>
+          <label>金融費用・支払金利（円）<input name="interest" type="number" min="0" step="1" value="0" required></label>
+          <div class="actions"><button class="primary" type="submit">経費を保存</button></div>
+        </form></article></section>
+      <section class="view" id="inventory" hidden><article class="panel"><h2>月次在庫数量</h2><p class="note">月初在庫＋当月生産－当月販売。金額評価は未実装です。</p>
+        <div class="table-scroll"><table><thead><tr><th>商品コード</th><th>商品</th><th class="num">月初在庫</th><th class="num">月末在庫</th></tr></thead><tbody id="inventory-rows"></tbody></table></div></article></section>
+      <footer>GenkaFlow · 製造業向け統合経営管理システム</footer>
+    </main>
+  </div>
+</body></html>

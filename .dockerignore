@@ -1,0 +1,14 @@
+.git
+.env
+__pycache__
+*.pyc
+*.db
+.venv
+tests
+data
+.env.*
+*.dump
+*.csv
+*.xlsx
+*.xls
+*.zip

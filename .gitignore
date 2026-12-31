@@ -1,0 +1,14 @@
+.env
+__pycache__/
+*.py[cod]
+*.db
+*.sqlite*
+data/
+.venv/
+.env.*
+!.env.example
+*.dump
+*.csv
+*.xlsx
+*.xls
+*.zip
