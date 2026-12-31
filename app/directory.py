@@ -93,6 +93,7 @@ def directory(request: Request):
     with connect() as db:
         return dict(
             role=request.state.role,
+            login=request.state.login,
             current=tenant.get(),
             companies=companies,
             users=users,

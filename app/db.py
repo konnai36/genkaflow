@@ -142,6 +142,7 @@ def initialize():
             "004_plans",
             "005_decisions",
             "006_segments",
+            "007_inventory_adjustments",
         ):
             db.execute(
                 "INSERT INTO schema_migrations(version) VALUES (?) ON CONFLICT(version) DO NOTHING",

@@ -75,7 +75,7 @@ def simulate_report(
                 "contribution": contribution,
                 "base_contribution": r["contribution"],
                 "contribution_delta": contribution - r["contribution"],
-                "supply_shortfall": max(0, qty - r["opening_qty"] - r["produced"]),
+                "supply_shortfall": max(0, qty - r["opening_qty"] - r["produced"] - r.get("adjustment", 0)),
             }
         )
     total = {
@@ -154,7 +154,7 @@ def trend_report(products, entries, expenses, periods):
     return out
 
 
-def calculate(products, entries, expense, period):
+def calculate(products, entries, expense, period, adjustments=()):
     """Cost records are monthly management standard rates, not inventory book values."""
     by_code = {p["code"]: p for p in products}
     previous = {p["code"]: p["opening_qty"] for p in products}
@@ -164,6 +164,12 @@ def calculate(products, entries, expense, period):
             previous[r["code"]] += r["produced"] - r["sold"]
         elif r["period"] == period:
             current[r["code"]] = r
+    month_adjustments = {}
+    for entry in adjustments:
+        if entry["period"] < period:
+            previous[entry["code"]] += entry["delta"]
+        elif entry["period"] == period:
+            month_adjustments[entry["code"]] = entry["delta"]
     rows = []
     for code, p in by_code.items():
         r = current.get(code)
@@ -179,7 +185,9 @@ def calculate(products, entries, expense, period):
                 **r,
                 "name": p["name"],
                 "opening_qty": previous[code],
-                "closing_qty": previous[code] + r["produced"] - r["sold"],
+                "adjustment": month_adjustments.get(code, 0),
+                "closing_qty": previous[code] + r["produced"] - r["sold"]
+                + month_adjustments.get(code, 0),
                 "unit_cost": unit_cost,
                 "sales": sales,
                 "cost": cost,
@@ -225,9 +233,11 @@ def calculate(products, entries, expense, period):
             "code": p["code"],
             "name": p["name"],
             "opening_qty": previous[p["code"]],
+            "adjustment": month_adjustments.get(p["code"], 0),
             "closing_qty": previous[p["code"]]
             + current.get(p["code"], {}).get("produced", 0)
-            - current.get(p["code"], {}).get("sold", 0),
+            - current.get(p["code"], {}).get("sold", 0)
+            + month_adjustments.get(p["code"], 0),
         }
         for p in products
     ]
@@ -245,8 +255,15 @@ def inventory_check(db, code):
     if not p:
         return None
     qty = p["opening_qty"]
-    for r in db.all("SELECT * FROM monthly WHERE code=? ORDER BY period", (code,)):
-        qty += r["produced"] - r["sold"]
+    movements = db.all(
+        """SELECT period, SUM(delta) AS delta FROM (
+            SELECT period, produced - sold AS delta FROM monthly WHERE code=?
+            UNION ALL SELECT period, delta FROM inventory_adjustments WHERE code=?
+        ) AS movements GROUP BY period ORDER BY period""",
+        (code, code),
+    )
+    for r in movements:
+        qty += r["delta"]
         if qty < 0:
             return r["period"]
     return None
