@@ -68,3 +68,80 @@ input,select{background:#fff;color:var(--ink);border:1px solid #b7c6d9;border-ra
  #rail{display:none;position:fixed;inset:0 auto 0 0;height:100dvh;width:min(290px,90vw);z-index:30;box-shadow:0 0 0 100vw #081b3466}
  #rail.expanded{display:flex}
 }
+
+@media screen {
+  main { padding: 16px; max-width: none; }
+  header { gap: 12px; margin-bottom: 12px; }
+  h1 { line-height: 1.2; }
+  h2 { margin-bottom: 5px; }
+  .eyebrow, .period-control label { margin-bottom: 3px; }
+  .period-control { flex: 0 0 auto; }
+  .note { margin: 4px 0 0; }
+  .panel-heading p { margin: 0; }
+  .panel-heading { gap: 8px; margin-bottom: 6px; }
+  .metrics, .dashboard-grid, .analytics-grid, .executive-grid, .simulation-layout {
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .panel, .metric, .empty, .executive-block { padding: 10px 12px; }
+  .panel, .empty, .simulation-results .panel { margin-bottom: 8px; }
+  .metric small { margin-bottom: 4px; }
+  .metric strong { line-height: 1.2; overflow-wrap: anywhere; word-break: normal; }
+  .metric p { margin-top: 3px; }
+  .summary-line, .summary-line.bold { padding: 4px 0; }
+  .big { margin: 4px 0; }
+  .section-intro, .report-heading { margin-bottom: 8px; }
+  .report-heading { padding-bottom: 8px; }
+  .report-sheet h3 { margin: 12px 0 6px; }
+  .executive-block h3 { margin-top: 0; }
+  .inline-status, #notice { padding: 6px 9px; margin-bottom: 8px; }
+  .ranking-summary, .report-findings { gap: 4px; margin-block: 4px; }
+  .rank-tag, .sim-warn { padding: 5px 7px; }
+  .field-label { gap: 4px; margin: 6px 0; }
+  .slider-row { padding: 5px 0; }
+  footer { margin-top: 10px; }
+
+  th, td, .report-sheet th, .report-sheet td { padding: 4px 7px; line-height: 1.35; }
+  td button, td a.secondary { padding: 3px 7px; }
+  .data-empty { padding: 8px; }
+  .form-grid { gap: 8px 10px; margin-top: 8px; }
+  .form-grid label { gap: 3px; }
+  .actions, .report-actions { flex-wrap: wrap; }
+
+  #masters > p { margin: 5px 0; }
+  #masters #status:empty { display: none; }
+  #masters form { align-items: end; gap: 6px 10px; padding: 6px 8px; margin-bottom: 4px; }
+  #masters label { gap: 3px; }
+  #masters label:has(> input[type="checkbox"]) {
+    display: flex;
+    align-items: center;
+    min-height: 32px;
+  }
+  #masters input[type="checkbox"] { width: auto; min-height: auto; }
+  #masters h2 { margin: 12px 0 5px; }
+  #masters summary { padding: 6px 0; }
+  #masters textarea { min-height: 54px; padding: 5px 7px; }
+  #results article { margin: 8px 0; padding: 8px; }
+  #results td { overflow-wrap: break-word; word-break: auto-phrase; }
+  #candidates { gap: 6px 10px; }
+  #rail { padding: 12px 10px; }
+  #rail .brand, .tenant { margin-bottom: 10px; }
+  #rail nav { gap: 4px; }
+  #rail summary { padding: 4px 6px; }
+  #rail .nav { margin-block: 1px; padding: 5px 8px 5px 12px; }
+}
+
+@media screen and (min-width: 1100px) {
+  .shell { grid-template-columns: 206px minmax(0, 1fr); }
+  #rail .nav { white-space: nowrap; }
+  #company-choice { padding: 5px 7px; }
+  input:not([type="checkbox"], [type="range"]), select { min-height: 32px; padding: 4px 7px; }
+  button, a.secondary, .download, #masters button { padding: 5px 9px; }
+  td button, td a.secondary { padding: 3px 7px; }
+  #products .form-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) auto; }
+  #monthly .form-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  #expenses .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) auto; }
+  #products .form-grid .actions, #expenses .form-grid .actions { grid-column: auto; }
+  .trend-canvas { height: 155px; }
+  .rank-canvas { height: 226px; }
+}
