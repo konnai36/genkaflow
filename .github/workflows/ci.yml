@@ -35,3 +35,7 @@ jobs:
       - run: bash scripts/rehearsal.sh "${{ job.services.postgres.id }}"
         env:
           DB_PASSWORD: test-only-password
+      - run: |
+          pip install playwright==1.55.0
+          python -m playwright install --with-deps chromium
+          python tests/browser_navigation.py
