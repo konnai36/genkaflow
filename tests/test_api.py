@@ -2,6 +2,7 @@ import os
 import base64
 import tempfile
 import unittest
+from unittest.mock import patch
 from fastapi.testclient import TestClient
 from app.main import app
 
@@ -30,6 +31,14 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(TestClient(app).get("/api/products").status_code,401)
         self.assertEqual(self.client.get("/healthz").status_code,200)
         self.assertEqual(TestClient(app,headers={"Authorization":self.auth}).put("/api/products/A",json={}).status_code,403)
+    def test_blank_and_short_passwords(self):
+        for password in ("", "abc"):
+            with self.subTest(password=password), patch.dict(os.environ, {"GENKA_PASSWORD": password}):
+                with TestClient(app) as client:
+                    self.assertEqual(client.get("/api/products", auth=("test", password)).status_code, 200)
+                    self.assertEqual(client.get("/api/products", auth=("test", "wrong")).status_code, 401)
+                    self.assertEqual(client.get("/api/products").status_code, 401)
+
     def test_profit_and_inventory(self):
         self.product();self.period()
         r=self.client.get("/api/report?period=2026-12").json()

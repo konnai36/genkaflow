@@ -64,6 +64,20 @@
     ctx.textAlign="center";ctx.textBaseline="top";ctx.fillStyle=colors.text;
     labels.forEach((label,i)=>{if(gap>=28||i%2===0||i===labels.length-1)ctx.fillText(label,left+gap*(i+.5),bottom+6,Math.max(25,gap*1.4))});
   }
+  function lineChart(id,labels,series){
+    const g=canvas(id);if(!g)return;
+    const {ctx,w,h}=g;
+    const nums=series.flatMap(s=>s.vals.filter(valid).map(x=>x/10000));
+    if(!nums.length){emptyChart(id,"実績データがありません");return}
+    let lo=Math.min(0,...nums),hi=Math.max(0,...nums);if(hi===lo)hi=1;
+    const step=stepSize((hi-lo)/4);lo=Math.floor(lo/step)*step;hi=Math.ceil(hi/step)*step;
+    const left=48,right=12,top=12,bottom=h-27,plot=Math.max(1,w-left-right);
+    const y=n=>top+(hi-n)/(hi-lo)*(bottom-top),x=i=>left+(labels.length<2?plot/2:plot*i/(labels.length-1));
+    ctx.textAlign="right";ctx.textBaseline="middle";ctx.fillStyle=colors.text;ctx.strokeStyle=colors.grid;
+    for(let tick=lo,i=0;tick<=hi+step/20&&i<12;tick+=step,i++){const yy=y(tick);ctx.beginPath();ctx.moveTo(left,yy);ctx.lineTo(w-right,yy);ctx.stroke();ctx.fillText(fmt(Math.round(tick*100)/100),left-6,yy)}
+    series.forEach(s=>{ctx.strokeStyle=s.color;ctx.fillStyle=s.color;ctx.lineWidth=2;ctx.beginPath();let begun=false;s.vals.forEach((v,i)=>{if(!valid(v))return;const px=x(i),py=y(v/10000);if(!begun){ctx.moveTo(px,py);begun=true}else ctx.lineTo(px,py)});ctx.stroke();s.vals.forEach((v,i)=>{if(!valid(v))return;ctx.beginPath();ctx.arc(x(i),y(v/10000),2.5,0,Math.PI*2);ctx.fill()})});
+    ctx.fillStyle=colors.text;ctx.textAlign="center";ctx.textBaseline="top";labels.forEach((label,i)=>{if(labels.length<=12||i%2===0||i===labels.length-1)ctx.fillText(label,x(i),bottom+6)});
+  }
   function shorten(ctx,s,max){
     const a=Array.from(String(s));while(a.length>1&&ctx.measureText(a.join("")+"…").width>max)a.pop();
     return a.join("")===String(s)?String(s):a.join("")+"…";
@@ -93,9 +107,14 @@
   const monthLabel=p=>String(Number(p.slice(5)))+"月";
   function drawDashboard(){
     if(!current)return;
-    const labels=hist.map(x=>monthLabel(x.period));
-    barChart("sales-chart",labels,[{vals:hist.map(x=>x.sales),color:colors.blue}]);
-    barChart("profit-chart",labels,[{vals:hist.map(x=>x.operating_profit),color:colors.green}]);
+    const range=el("trend-range").value;
+    let points=hist,labels;
+    if(range==="annual"){
+      const years=new Map();
+      hist.forEach(row=>{const year=row.period.slice(0,4);if(!years.has(year))years.set(year,{period:year,sales:0,operating_profit:0,complete:true});const y=years.get(year);y.sales+=row.sales||0;if(valid(row.operating_profit))y.operating_profit+=row.operating_profit;else y.complete=false});
+      points=[...years.values()];labels=points.map(x=>x.period+"年");
+    }else labels=points.map(x=>monthLabel(x.period));
+    lineChart("sales-chart",labels,[{vals:points.map(x=>x.sales),color:colors.blue},{vals:points.map(x=>range==="annual"&&!x.complete?null:x.operating_profit),color:colors.green}]);
     horizontal("ranking-chart",rankRows(current.rows,5,3),"name","contribution");
     const ordered=[...current.rows].sort((a,b)=>b.contribution-a.contribution);
     const neg=ordered.filter(r=>r.contribution<0);
