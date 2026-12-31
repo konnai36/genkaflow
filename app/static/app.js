@@ -94,3 +94,4 @@ api("directory").then(d=>{
 }).catch(e=>notice(e.message,true));
 $("historyLink").href=scoped("/static/history.html");
 $("planLink").href=scoped("/static/plans.html");
+$("decisionLink").href=scoped("/static/decisions.html");
