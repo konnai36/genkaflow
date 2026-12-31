@@ -82,7 +82,7 @@ async function init() {
       max = Math.max(1, ...values);
     const y = (v) => 270 - (205 * (v - min)) / (max - min);
     ctx.font = "16px sans-serif";
-    ctx.fillText("年末現金（円）", 10, 24);
+    ctx.fillText(GenkaLanguage.text("年末現金（円）"), 10, 24);
     for (const v of new Set([min, 0, max])) {
       ctx.fillText(v.toLocaleString(), 0, y(v));
       ctx.fillRect(170, y(v), 750, 1);
@@ -95,7 +95,7 @@ async function init() {
         "#02816b",
       ][i];
       ctx.lineWidth = 3;
-      ctx.fillText(name, 230 + i * 150, 24);
+      ctx.fillText(GenkaLanguage.text(name), 230 + i * 150, 24);
       ctx.beginPath();
       s.years.forEach((r, j) => {
         const x = 180 + (730 * j) / Math.max(1, s.years.length - 1);

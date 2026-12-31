@@ -32,7 +32,7 @@ window.GenkaRecords = (() => {
     },
   };
   const editable = window.companyDirectory.then(({ role }) => ["admin", "editor"].includes(role));
-  const collator = new Intl.Collator("ja", { numeric: true });
+  const collator = new Intl.Collator(GenkaLanguage.current, { numeric: true });
   let generation = 0;
 
   function element(parent, tag, text = "") {
@@ -122,6 +122,7 @@ window.GenkaRecords = (() => {
           const value = row[key];
           const cell = element(tr, "td", typeof value === "number" ? fmt(value) : value ?? "—");
           if (typeof value === "number") cell.className = "num";
+          if (key === "name" || key === "reason") cell.translate = false;
         }
         if (canEdit && config.form) {
           const cell = element(tr, "td");
@@ -131,7 +132,9 @@ window.GenkaRecords = (() => {
           edit.type = remove.type = "button";
           edit.onclick = () => fillForm(config, row, true);
           remove.onclick = async () => {
-            if (!confirm(`${row.period} ${row.name ?? ""} の登録を削除しますか？`)) return;
+            const label = [row.period, row.name].filter(Boolean).join(" ");
+            const prompt = GenkaLanguage.current === "en" ? `Delete the entry for ${label}?` : `${label} の登録を削除しますか？`;
+            if (!confirm(prompt)) return;
             remove.disabled = true;
             try {
               await api(recordPath(config, row), "DELETE");
@@ -212,7 +215,11 @@ window.GenkaRecords = (() => {
         if (select) {
           const selected = select.value;
           select.replaceChildren(new Option("商品を選択", ""));
-          for (const product of productRows) select.add(new Option(`${product.name} (${product.code})`, product.code));
+          for (const product of productRows) {
+            const option = new Option(`${product.name} (${product.code})`, product.code);
+            option.translate = false;
+            select.add(option);
+          }
           if (names.has(selected)) select.value = selected;
         }
         target.rows = rows[index].map(record => {

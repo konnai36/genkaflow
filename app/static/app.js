@@ -4,8 +4,54 @@ function scoped(path){return selectedCompany?path+(path.includes("?")?"&":"?")+"
 const $=id=>document.getElementById(id);
 const month=$("period");
 const local=new Date();
-month.value=local.getFullYear()+"-"+String(local.getMonth()+1).padStart(2,"0");
-const fmt=n=>n===null||n===undefined?"—":new Intl.NumberFormat("ja-JP").format(n);
+const currentMonth=local.getFullYear()+"-"+String(local.getMonth()+1).padStart(2,"0");
+month.value=currentMonth;
+
+function selectMonth(value){
+  if(value===month.value)return;
+  month.value=value;
+  month.dispatchEvent(new Event("change", {bubbles:true}));
+}
+
+function moveMonth(offset){
+  if(!/^[12]\d{3}-(0[1-9]|1[0-2])$/.test(month.value)||!month.validity.valid){selectMonth(currentMonth);return;}
+  const [year,number]=month.value.split("-").map(Number);
+  const index=year*12+number-1+offset;
+  const next=Math.floor(index/12)+"-"+String(index%12+1).padStart(2,"0");
+  if(next>=month.min&&next<=month.max)selectMonth(next);
+}
+
+const previousMonth=$("period-prev"), nextMonth=$("period-next");
+previousMonth.onclick=()=>moveMonth(-1);
+nextMonth.onclick=()=>moveMonth(1);
+$("period-today").onclick=()=>selectMonth(currentMonth);
+function updateMonthButtons(){
+  previousMonth.disabled=month.value===month.min;
+  nextMonth.disabled=month.value===month.max;
+}
+month.addEventListener("change",updateMonthButtons);
+updateMonthButtons();
+month.addEventListener("genka:move-month",event=>moveMonth(event.detail));
+
+const periodControls=month.closest(".period-control");
+let touchStart=null;
+periodControls.addEventListener("touchstart",event=>{
+  touchStart=event.touches.length===1?event.touches[0]:null;
+},{passive:true});
+periodControls.addEventListener("touchcancel",()=>{touchStart=null;});
+periodControls.addEventListener("touchend",event=>{
+  const start=touchStart;
+  touchStart=null;
+  if(!start||event.touches.length)return;
+  const end=[...event.changedTouches].find(touch=>touch.identifier===start.identifier);
+  if(!end)return;
+  const dx=end.clientX-start.clientX, dy=end.clientY-start.clientY;
+  if(Math.abs(dx)>=42&&Math.abs(dx)>Math.abs(dy)*1.5){
+    event.preventDefault();
+    moveMonth(dx<0?1:-1);
+  }
+},{passive:false});
+const fmt=n=>n===null||n===undefined?"—":new Intl.NumberFormat(GenkaLanguage.current).format(n);
 const yen=n=>n===null||n===undefined?"—":fmt(n)+" 円";
 const pct=n=>n===null||n===undefined?"—":fmt(n)+"%";
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -41,11 +87,11 @@ function renderReport(){
   const be=report.expense_entered?t.break_even:null;
   const diff=be===null?null:t.sales-be;
   $("breakeven").innerHTML='<p class="big">'+esc(yen(be))+'</p>'+line("実績売上",ready?yen(t.sales):"—")+line("分岐点との差額",yen(diff),sign(diff))+'<p class="status-text '+sign(diff)+'">'+esc(be===null?"計算には正の貢献利益と月次経費が必要です。":diff>=0?"損益分岐点を上回っています。":"損益分岐点を下回っています。")+'</p><p class="note">営業損益ベース。金融費用を含みません。</p>';
-  $("profit-rows").innerHTML=report.rows.length?report.rows.map(r=>'<tr><td><strong>'+esc(r.name)+'</strong><span class="subtext">'+esc(r.code)+'</span></td><td class="num">'+fmt(r.sold)+'</td><td class="num">'+fmt(r.sales)+'</td><td class="num '+sign(r.contribution)+'">'+fmt(r.contribution)+'</td><td class="num">'+pct(r.contribution_rate)+'</td><td class="num '+sign(r.allocated_profit)+'">'+(report.expense_entered?fmt(r.allocated_profit):"—")+'</td><td class="num">'+fmt(r.closing_qty)+'</td></tr>').join(""):rowEmpty(7,"対象月の生産・販売実績がありません");
+  $("profit-rows").innerHTML=report.rows.length?report.rows.map(r=>'<tr><td translate="no"><strong>'+esc(r.name)+'</strong><span class="subtext">'+esc(r.code)+'</span></td><td class="num">'+fmt(r.sold)+'</td><td class="num">'+fmt(r.sales)+'</td><td class="num '+sign(r.contribution)+'">'+fmt(r.contribution)+'</td><td class="num">'+pct(r.contribution_rate)+'</td><td class="num '+sign(r.allocated_profit)+'">'+(report.expense_entered?fmt(r.allocated_profit):"—")+'</td><td class="num">'+fmt(r.closing_qty)+'</td></tr>').join(""):rowEmpty(7,"対象月の生産・販売実績がありません");
   $("export").href=scoped("/api/export?period="+encodeURIComponent(month.value));
 }
 function renderProducts(){
-  $("product-rows").innerHTML=products.map((p,i)=>'<tr><td>'+esc(p.code)+'</td><td>'+esc(p.name)+'</td><td class="num">'+fmt(p.opening_qty)+'</td><td><button class="secondary edit-product" data-index="'+i+'">編集</button></td></tr>').join("")||rowEmpty(4,"商品がありません");
+  $("product-rows").innerHTML=products.map((p,i)=>'<tr><td>'+esc(p.code)+'</td><td translate="no">'+esc(p.name)+'</td><td class="num">'+fmt(p.opening_qty)+'</td><td><button class="secondary edit-product" data-index="'+i+'">編集</button></td></tr>').join("")||rowEmpty(4,"商品がありません");
 }
 async function refresh(){
   const token=++generation, p=month.value;
@@ -68,4 +114,4 @@ function submit(id,handler){
   $(id).addEventListener("submit",async e=>{e.preventDefault();const f=e.currentTarget,b=f.querySelector('button[type="submit"]');b.disabled=true;try{await handler(formData(f));notice("保存しました");await refresh()}catch(x){notice(x.message,true)}finally{b.disabled=false}})
 }
 submit("product-form",p=>api("products/"+encodeURIComponent(p.code),"PUT",p));
-$("demo").addEventListener("click",async()=>{if(!confirm("架空のサンプル商品・実績・費用を登録しますか？"))return;try{await api("demo?period="+month.value,"POST");notice("架空サンプルを登録しました");await refresh()}catch(e){notice(e.message,true)}});
+$("demo").addEventListener("click",async()=>{if(!confirm(GenkaLanguage.text("架空のサンプル商品・実績・費用を登録しますか？")))return;try{await api("demo?period="+month.value,"POST");notice("架空サンプルを登録しました");await refresh()}catch(e){notice(e.message,true)}});

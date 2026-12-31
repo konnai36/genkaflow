@@ -27,7 +27,7 @@
   }
   function emptyChart(id,message){
     const g=canvas(id);if(!g)return;
-    g.ctx.fillStyle=colors.text;g.ctx.textAlign="center";g.ctx.fillText(message,g.w/2,g.h/2);
+    g.ctx.fillStyle=colors.text;g.ctx.textAlign="center";g.ctx.fillText(GenkaLanguage.text(message),g.w/2,g.h/2);
   }
   function stepSize(v){
     if(v<=0)return 1;
@@ -44,7 +44,7 @@
     const step=stepSize((hi-lo)/4);
     lo=Math.floor(lo/step)*step;hi=Math.ceil(hi/step)*step;
     if(hi<=lo)hi=lo+step;
-    const axisFormat=x=>new Intl.NumberFormat("ja-JP",{maximumFractionDigits:3}).format(x);
+    const axisFormat=x=>new Intl.NumberFormat(GenkaLanguage.current,{maximumFractionDigits:3}).format(x);
     const digits=Math.max(ctx.measureText(axisFormat(lo)).width,ctx.measureText(axisFormat(hi)).width);
     const left=Math.max(40,digits+10),right=9,top=10,bottom=h-24,plot=Math.max(1,w-left-right);
     const y=n=>top+(hi-n)/(hi-lo)*(bottom-top);
