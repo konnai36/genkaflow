@@ -332,12 +332,25 @@ def history(monthly, actuals, closing, warning):
         delta = None
         if previous and previous["period"] == period_sequence(r["period"], 2)[0]:
             delta = rate(r["sales"] - previous["sales"], previous["sales"])
+        metrics=summary([r],1)
+        alerts=[]
+        if delta is not None and abs(delta)>=warning:
+            alerts.append("売上減少" if delta<0 else "売上増加")
+        if metrics.get("safety") is not None and metrics["safety"]<=warning:
+            alerts.append("分岐点注意")
+        if metrics["contribution"]<=0:
+            alerts.append("限界利益非正")
+        if delta is not None and months:
+            current=metrics["contribution_rate"]
+            last=months[-1]["contribution_rate"]
+            if current is not None and last is not None and last-current>=warning:
+                alerts.append("限界利益率低下")
         months.append(
             dict(
                 period=r["period"],
                 change=delta,
-                warning=delta is not None and abs(delta) >= warning,
-                **summary([r], 1),
+                warning=bool(alerts),alerts=alerts,
+                **metrics,
             )
         )
         previous = r
@@ -434,3 +447,22 @@ def forecast(a):
             available=max(0, min(a.budget - (a.research*a.duration if invest else 0), minimum + initial - a.reserve)),
         )
     return scenarios
+
+
+def factors(rows):
+    """Exact quantity/price/unit-cost bridge for adjacent observations only."""
+    result=[]
+    previous={}
+    for r in rows:
+        old=previous.get(r["code"])
+        previous[r["code"]]=r
+        if not old or old["period"]!=period_sequence(r["period"],2)[0]:
+            continue
+        def unit(row):
+            return sum(row[k] for k in COST_FIELDS)+row["variable_sales"]
+        price=(r["price"]-old["price"])*r["sold"]
+        volume=(r["sold"]-old["sold"])*old["price"]
+        cost=old["sold"]*unit(old)-r["sold"]*unit(r)
+        comparable=bool(old["mapped"] and old["mapped"]==r["mapped"])
+        result.append(dict(period=r["period"],code=r["code"],segment=r["name"],mapped=r["mapped"] if comparable else None,price=price,volume=volume,cost=cost,sales=price+volume,margin=price+volume+cost))
+    return result

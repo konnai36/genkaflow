@@ -51,6 +51,8 @@ def samples(c):
                                     10,
                                 ),
                             )
+                            from app.history import capture
+                            capture(db,p,key)
                         db.execute(
                             "INSERT INTO expenses VALUES(?,?,?)", (p, 110000, 1000)
                         )

@@ -4,6 +4,7 @@ from app.calculations import history
 
 
 class History(unittest.TestCase):
+    save=test_api.ApiTest.save
     setUp = test_api.ApiTest.setUp
     tearDown = test_api.ApiTest.tearDown
 
@@ -63,3 +64,16 @@ class History(unittest.TestCase):
         ]
         result = allocation(rows, 51, {"A": 10}, "sales")
         self.assertEqual(sum(r["after"] for r in result), 129)
+
+    def test_reorganization(self):
+        c=self.client
+        for key in ("A","B"):
+            c.put("/api/segments",json=dict(code=key,name=key))
+        test_api.ApiTest.product(self)
+        for m,key in enumerate(["A","B"],1):
+            self.assertEqual(c.put("/api/assign/A/"+key).status_code,200)
+            test_api.ApiTest.period(self,p="2025-0"+str(m),sold=70+m)
+        self.assertIsNone(c.get("/api/history").json()["drivers"][0]["mapped"])
+        self.assertEqual(c.put("/api/correspondence/A?target=B").status_code,200)
+        row=c.get("/api/history").json()["drivers"][0]
+        self.assertEqual((row["mapped"],row["sales"],row["margin"]),("B",1000,550))

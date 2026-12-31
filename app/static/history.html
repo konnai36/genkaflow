@@ -11,7 +11,7 @@
 <label>固定費<input type="number" min="0" required name="fixed"></label>
 <label>出典<input required name="source"></label><button>登録・更新</button></form>
 <form id="verify"><label>期末月<input type="month" required name="period"></label><label>解除理由<input name="reason"></label><button>確定／理由を付けて解除</button></form>
-<form id="policy"><label>本人確認を許可<input type="checkbox" name="solo"></label><label>前月比警告 ±%<input name="warning" type="number" min="1" required></label><button>会社設定を保存</button></form>
+<form id="policy"><label>本人確認を許可<input type="checkbox" name="solo"></label><label>警告基準（売上増減・安全余裕率 %、限界利益率低下 pt）<input name="warning" type="number" min="1" required></label><button>会社設定を保存</button></form>
 </details>
 <p>実績（未確定を含む）・円 ／ 決算年表示。— は欠損または算出不能。収録月数が不足する期間は合算しません。</p>
 <details><summary>現行事業別の配賦試算（再編前とは比較不可）</summary><form id="allocate"><input type="month" name="period" required><select name="basis"><option value="sales">売上比</option><option value="sold">販売数量比</option></select><button>配賦試算</button></form></details>

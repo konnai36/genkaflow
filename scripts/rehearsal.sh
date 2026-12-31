@@ -34,3 +34,17 @@ for phase in base new; do
  fi
 done
 echo "Verified migration, restore and pre-migration rollback in $DB_NAME"
+# Run every regression in its own fresh database, including the legacy API.
+export GF_CONTAINER="$container"
+python - <<'PY'
+import os,subprocess,unittest
+suite=unittest.defaultTestLoader.discover("tests")
+prefix=os.environ["DB_NAME"]
+class Isolated(unittest.TextTestResult):
+    def startTest(self,test):
+        os.environ["DB_NAME"]=f"{prefix}_case{self.testsRun}"
+        subprocess.run(["docker","exec",os.environ["GF_CONTAINER"],"createdb","-U","genka",os.environ["DB_NAME"]],check=True)
+        super().startTest(test)
+result=unittest.TextTestRunner(resultclass=Isolated,verbosity=2).run(suite)
+raise SystemExit(not result.wasSuccessful())
+PY

@@ -14,7 +14,28 @@ async function historyView(){
  const series=h.series.reverse().map(r=>({...r,period:r.year+(r.quarter?" Q"+r.quarter:"年")+" ("+r.coverage+"/"+r.expected+")"}));
  table("長期実績・直近順",{...cols},series.filter(r=>!r.quarter));
  table("四半期実績・直近順",cols,series.filter(r=>r.quarter));
- table("月次実績・直近順",{...cols,change:"前月比%",flag:"警告"},h.monthly.reverse().map(r=>({...r,flag:r.warning?"変動大":""})));
+ table("月次実績・直近順",{...cols,change:"前月比%",flag:"警告"},h.monthly.reverse().map(r=>({...r,flag:r.alerts.join("・")})));
+ if(d.role==="admin" && d.segments.length){
+ const panel=element(results,"details","");element(panel,"summary","再編前の事業 → 現行区分");
+ for(const s of d.segments){
+ const row=element(panel,"form",s.code+" "+s.name),select=element(row,"select","");
+ select.add(new Option("比較不可",""));
+ for(const target of d.segments.filter(t=>t.active))select.add(new Option(target.name,target.code));
+ const old=h.correspondence.find(c=>c.previous===s.code);
+ select.value=old?old.current_code||"":s.code;
+ element(row,"button","対応を保存");
+ row.onsubmit=async e=>{e.preventDefault();try{await call("correspondence/"+s.code+"?target="+select.value,"PUT");location.reload()}catch(error){fail(error)}};
+ }
+ }
+ const drivers=h.drivers.reverse().map(r=>({...r,mapped:r.mapped||"比較不可"}));
+ table("商品別・前月比（円）",{period:"月",code:"商品",segment:"登録時事業",mapped:"比較区分",volume:"数量要因",price:"単価要因",sales:"売上差",cost:"変動費影響",margin:"限界利益差"},drivers);
+ const grouped=new Map();
+ for(const r of drivers.filter(r=>r.mapped!=="比較不可")){
+ const key=r.period+r.mapped;
+ const row=grouped.get(key)||{period:r.period,segment:r.mapped,sales:0,margin:0};
+ row.sales+=r.sales;row.margin+=r.margin;grouped.set(key,row);
+ }
+ table("事業別・前月比（比較可能な継続商品のみ）",{period:"月",segment:"区分",sales:"売上差",margin:"限界利益差"},[...grouped.values()]);
  table("変更履歴",{recorded:"日時",period:"期間",actor:"操作者",action:"操作",detail:"内容"},h.journal);
 }
 historyView().catch(fail);

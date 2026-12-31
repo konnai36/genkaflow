@@ -28,7 +28,7 @@ function table(title,columns,rows){
  const tbody=t.createTBody();
  for(const item of rows){
  const tr=tbody.insertRow();
- for(const key of Object.keys(columns))element(tr,"td",item[key]);
+ for(const key of Object.keys(columns))element(element(tr,"td",""),"span",item[key]);
  }
  if(!rows.length)element(box,"p","データがありません");
  return box;

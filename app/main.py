@@ -1,3 +1,4 @@
+from . import history, plans, decisions
 import os
 import re
 import csv
@@ -25,14 +26,11 @@ async def lifespan(app):
     initialize()
     yield
 
-app = FastAPI(title="GenkaFlow", version="0.2.0", lifespan=lifespan,
+app = FastAPI(title="GenkaFlow", version="0.3.0-dev", lifespan=lifespan,
               docs_url=None, redoc_url=None, openapi_url=None)
 
-from . import history
 app.include_router(history.router)
-from . import plans
 app.include_router(plans.router)
-from . import decisions
 app.include_router(decisions.router)
 app.include_router(router)
 
@@ -129,6 +127,9 @@ def save_product(code: str, p:Product):
     if code!=p.code: raise HTTPException(400,"商品コードが一致しません")
     with connect() as db:
         acquire_write_lock(db)
+        old=db.one("SELECT opening_qty FROM products WHERE code=?",(code,))
+        if old and old["opening_qty"]!=p.opening_qty and db.one("SELECT seq FROM journal WHERE action='確定' LIMIT 1"):
+            raise HTTPException(409,"確定履歴があるため初期在庫を変更できません")
         db.execute("""INSERT INTO products(code,name,opening_qty) VALUES(?,?,?)
                     ON CONFLICT(code) DO UPDATE SET name=excluded.name, opening_qty=excluded.opening_qty""",
                    (p.code,p.name,p.opening_qty))
@@ -157,6 +158,7 @@ def save_monthly(request:Request,period:str,code:str,r:PeriodRecord):
         produced=excluded.produced,sold=excluded.sold,price=excluded.price,material=excluded.material,packaging=excluded.packaging,
         labor=excluded.labor,overhead=excluded.overhead,outsourcing=excluded.outsourcing,variable_sales=excluded.variable_sales""",
                    tuple(getattr(r,x) for x in fields))
+        history.capture(db,period,code)
         wrong=inventory_check(db,code)
         if wrong: raise HTTPException(409,f"{wrong}の在庫がマイナスになります。生産数・販売数・初期在庫を確認してください。")
     return r
