@@ -42,7 +42,12 @@
  <button id="menu-close" aria-controls="rail">メニューを閉じる ×</button>
  <a class="brand"><span class="mark">G</span><span>GenkaFlow<small>原価・経営管理</small></span></a>
  <label class="tenant">対象会社<select id="company-choice" disabled><option>読込中…</option></select></label>
- <nav aria-label="メインメニュー"></nav></aside>`;
+ <nav aria-label="メインメニュー"></nav>
+ <div class="rail-account">
+   <span class="rail-avatar" aria-hidden="true"></span>
+   <span class="rail-login"></span>
+   <a class="rail-settings" aria-label="設定" title="会社・事業・ユーザーの設定">⚙</a>
+ </div></aside>`;
   shell.append(main);
   const nav = shell.querySelector("nav"),
     rail = nav.parentElement;
@@ -101,6 +106,8 @@
   const query = company ? "?company=" + encodeURIComponent(company) : "";
   const home = "/" + query;
   rail.querySelector(".brand").href = home;
+  const settings = rail.querySelector(".rail-settings");
+  settings.href = "/static/directory.html" + query;
   const pages = ["history", "plans", "decisions", "directory"];
   const page = pages.find(
     (k) => location.pathname === "/static/" + k + ".html",
@@ -159,6 +166,10 @@
       return r.json();
     })
     .then((d) => {
+      const login = rail.querySelector(".rail-login");
+      login.textContent = d.login;
+      login.title = d.login;
+      rail.querySelector(".rail-avatar").textContent = Array.from(d.login)[0].toUpperCase();
       choice.replaceChildren();
       for (const c of d.companies.filter((c) => c.active))
         choice.add(new Option(c.name, c.code));

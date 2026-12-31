@@ -52,6 +52,7 @@ class ApiTest(unittest.TestCase):
                     self.assertEqual(response.status_code, 200)
                     self.assertEqual(response.json()["current"], "EXAMPLE")
                     self.assertEqual(response.json()["role"], "admin")
+                    self.assertEqual(response.json()["login"], "admin")
                     self.assertEqual(
                         {company["code"] for company in response.json()["companies"]},
                         {"DEFAULT", "EXAMPLE"},

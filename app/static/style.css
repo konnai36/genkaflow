@@ -58,6 +58,29 @@ input,select{background:#fff;color:var(--ink);border:1px solid #b7c6d9;border-ra
 #rail summary{color:#adcae9;font-size:13px;font-weight:bold;cursor:pointer;padding:6px}
 #rail .nav{display:block;margin:2px 0 2px 9px;padding:9px 8px 9px 16px;font-size:14px;text-decoration:none;white-space:normal}
 #rail .nav.active{background:#245587}
+
+.rail-account {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  margin-top: auto;
+  padding: 7px 2px 0;
+  border-top: 1px solid #416281;
+}
+.rail-avatar, .rail-settings {
+  display: grid;
+  place-items: center;
+  flex: 0 0 30px;
+  height: 30px;
+  border-radius: 50%;
+  color: white;
+}
+.rail-avatar { background: #245587; font-weight: bold; }
+.rail-login { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rail-settings { font-size: 18px; text-decoration: none; }
+.rail-settings:hover { background: #234970; }
+
 #menu-open,#menu-close{display:none}
 @media screen and (min-width:761px) and (max-width:900px){.shell{grid-template-columns:214px minmax(0,1fr)}}
 @media screen and (max-width:760px){
