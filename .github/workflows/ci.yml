@@ -32,3 +32,6 @@ jobs:
           DB_NAME: genka_test
           DB_USER: genka
           DB_PASSWORD: test-only-password
+      - run: bash scripts/rehearsal.sh "${{ job.services.postgres.id }}"
+        env:
+          DB_PASSWORD: test-only-password

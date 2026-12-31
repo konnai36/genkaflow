@@ -13,3 +13,4 @@
 - mainのCI成功後、OMVのsystemd timerがpullデプロイする。デプロイはflockで排他し、更新前にバックアップを作成・検証する。
 - 本番初回セットアップは setup-production.sh を使用する。ホスト公開ポート決定前に docker ps と ss でTCP/UDPとバインド先の競合を確認する。
 - テスト・README・migration・復旧手順の更新をPRで確認し、OMV実機未検証項目は明示する。
+- 会社データの操作は認可後の connect() を使用し、共有台帳の参照に限り directory=True を指定する。PR検証中はmainへのマージ・本番反映を行わない。

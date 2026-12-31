@@ -1,4 +1,6 @@
 "use strict";
+const selectedCompany=new URLSearchParams(location.search).get("company");
+function scoped(path){return selectedCompany?path+(path.includes("?")?"&":"?")+"company="+encodeURIComponent(selectedCompany):path}
 const $=id=>document.getElementById(id);
 const month=$("period");
 const local=new Date();
@@ -13,7 +15,7 @@ function notice(s,error=false){const x=$("notice");x.textContent=s;x.className=e
 async function api(path,method="GET",body){
   const options={method,headers:{"X-Genka-Request":"1"}};
   if(body!==undefined){options.headers["Content-Type"]="application/json";options.body=JSON.stringify(body)}
-  const res=await fetch("/api/"+path,options);
+  const res=await fetch(scoped("/api/"+path),options);
   if(!res.ok){let detail;try{detail=(await res.json()).detail}catch{}throw Error(typeof detail==="string"?detail:detail?JSON.stringify(detail):"通信エラー "+res.status)}
   return res.json();
 }
@@ -21,7 +23,6 @@ function rowEmpty(n,s){return '<tr><td colspan="'+n+'" class="data-empty">'+esc(
 function display(viewName){
   view=viewName;
   document.querySelectorAll(".view").forEach(e=>e.hidden=e.id!==view);
-  document.querySelectorAll(".nav").forEach(e=>{e.classList.toggle("active",e.dataset.view===view);e.setAttribute("aria-current",e.dataset.view===view?"page":"false");if(e.dataset.view===view)$("page-title").textContent=e.textContent});
   if(window.GenkaAnalytics)window.GenkaAnalytics.show(view);
 }
 function metric(label,value,sub,cls=""){return '<div class="metric"><small>'+esc(label)+'</small><strong class="'+cls+'">'+esc(value)+'</strong><p>'+esc(sub)+'</p></div>'}
@@ -41,7 +42,7 @@ function renderReport(){
   $("breakeven").innerHTML='<p class="big">'+esc(yen(be))+'</p>'+line("実績売上",ready?yen(t.sales):"—")+line("分岐点との差額",yen(diff),sign(diff))+'<p class="status-text '+sign(diff)+'">'+esc(be===null?"計算には正の貢献利益と月次経費が必要です。":diff>=0?"損益分岐点を上回っています。":"損益分岐点を下回っています。")+'</p><p class="note">営業損益ベース。金融費用を含みません。</p>';
   $("profit-rows").innerHTML=report.rows.length?report.rows.map(r=>'<tr><td><strong>'+esc(r.name)+'</strong><span class="subtext">'+esc(r.code)+'</span></td><td class="num">'+fmt(r.sold)+'</td><td class="num">'+fmt(r.sales)+'</td><td class="num '+sign(r.contribution)+'">'+fmt(r.contribution)+'</td><td class="num">'+pct(r.contribution_rate)+'</td><td class="num '+sign(r.allocated_profit)+'">'+(report.expense_entered?fmt(r.allocated_profit):"—")+'</td><td class="num">'+fmt(r.closing_qty)+'</td></tr>').join(""):rowEmpty(7,"対象月の生産・販売実績がありません");
   $("inventory-rows").innerHTML=report.inventory.map(r=>'<tr><td>'+esc(r.code)+'</td><td>'+esc(r.name)+'</td><td class="num">'+fmt(r.opening_qty)+'</td><td class="num">'+fmt(r.closing_qty)+'</td></tr>').join("")||rowEmpty(4,"商品がありません");
-  $("export").href="/api/export?period="+encodeURIComponent(month.value);
+  $("export").href=scoped("/api/export?period="+encodeURIComponent(month.value));
 }
 function renderProducts(){
   $("product-rows").innerHTML=products.map((p,i)=>'<tr><td>'+esc(p.code)+'</td><td>'+esc(p.name)+'</td><td class="num">'+fmt(p.opening_qty)+'</td><td><button class="secondary edit-product" data-index="'+i+'">編集</button></td></tr>').join("")||rowEmpty(4,"商品がありません");
@@ -71,7 +72,6 @@ async function refresh(){
     if(window.GenkaAnalytics)window.GenkaAnalytics.update(r,history);
   }catch(e){if(token===generation)notice(e.message,true)}
 }
-document.querySelectorAll(".nav").forEach(e=>e.addEventListener("click",()=>display(e.dataset.view)));
 month.addEventListener("change",refresh);
 $("trend-range").addEventListener("change",refresh);
 $("monthly-form").elements.code.addEventListener("change",e=>populateMonth(e.target.value));

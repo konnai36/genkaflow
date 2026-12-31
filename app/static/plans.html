@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ja">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  />
+  <title>経営予測 | GenkaFlow</title
+  ><link rel="stylesheet" href="/static/style.css" />
+  <script defer src="/static/sidebar.js"></script>
+  <script defer src="/static/insight.js"></script>
+  <script defer src="/static/plans.js"></script>
+  <main id="masters">
+    <h1>経営予測・資金繰り</h1>
+    <p id="status"></p>
+    <p>
+      年次試算・円。設備は期首一括支払。研究費は初年度から費用処理。元本返済は現金のみ減額。税・減価償却・運転資金の増減を除外した試算で、安全性を保証しません。
+    </p>
+    <details open>
+      <summary>予測条件（新規は架空の例）</summary>
+      <form id="plan"></form>
+    </details>
+    <label
+      >保存履歴
+      <select id="versions"></select
+    ></label>
+    <div id="results"></div>
+  </main>
+</html>

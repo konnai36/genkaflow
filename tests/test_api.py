@@ -30,6 +30,7 @@ class ApiTest(unittest.TestCase):
     def test_auth(self):
         self.assertEqual(TestClient(app).get("/api/products").status_code,401)
         self.assertEqual(self.client.get("/healthz").status_code,200)
+        self.assertEqual(self.client.get("/healthz").json()["version"],app.version)
         self.assertEqual(TestClient(app,headers={"Authorization":self.auth}).put("/api/products/A",json={}).status_code,403)
     def test_blank_and_short_passwords(self):
         for password in ("", "abc"):
