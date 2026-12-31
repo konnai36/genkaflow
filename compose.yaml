@@ -22,6 +22,7 @@ services:
     environment:
       GENKA_USER: ${GENKA_USER:-admin}
       GENKA_PASSWORD: ${GENKA_PASSWORD-}
+      GENKA_ALLOW_BLANK_ADMIN: ${GENKA_ALLOW_BLANK_ADMIN:-0}
       DB_HOST: db
       DB_NAME: genka
       DB_USER: genka

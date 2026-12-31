@@ -40,6 +40,28 @@ class ApiTest(unittest.TestCase):
                     self.assertEqual(client.get("/api/products", auth=("test", "wrong")).status_code, 401)
                     self.assertEqual(client.get("/api/products").status_code, 401)
 
+    def test_blank_admin_can_switch_companies_when_enabled(self):
+        self.save("/api/companies", {"code": "EXAMPLE", "name": "例", "closing": 3})
+        with patch.dict(os.environ, {"GENKA_USER": "admin", "GENKA_PASSWORD": ""}):
+            with TestClient(app) as client:
+                with patch.dict(os.environ, {"GENKA_ALLOW_BLANK_ADMIN": "0"}):
+                    response = client.get("/api/directory?company=EXAMPLE", auth=("admin", ""))
+                    self.assertEqual(response.status_code, 403)
+                with patch.dict(os.environ, {"GENKA_ALLOW_BLANK_ADMIN": "1"}):
+                    response = client.get("/api/directory?company=EXAMPLE", auth=("admin", ""))
+                    self.assertEqual(response.status_code, 200)
+                    self.assertEqual(response.json()["current"], "EXAMPLE")
+                    self.assertEqual(response.json()["role"], "admin")
+                    self.assertEqual(
+                        {company["code"] for company in response.json()["companies"]},
+                        {"DEFAULT", "EXAMPLE"},
+                    )
+                    self.assertEqual(client.get("/api/directory").status_code, 401)
+                    self.assertEqual(
+                        client.get("/api/directory", auth=("admin", "wrong")).status_code,
+                        401,
+                    )
+
     def test_profit_and_inventory(self):
         self.product();self.period()
         r=self.client.get("/api/report?period=2026-12").json()
