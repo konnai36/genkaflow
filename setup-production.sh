@@ -16,13 +16,12 @@ if [[ ! -f "$install_dir/.env" ]]; then
   umask 077
   printf 'GENKA_USER=admin\nGENKA_PASSWORD=\nPOSTGRES_PASSWORD=%s\nGENKA_BIND=127.0.0.1\nGENKA_PORT=8085\n' "$(openssl rand -hex 24)" > "$install_dir/.env"
 fi
-install -m 0755 "$install_dir/scripts/deploy-omv.sh" /usr/local/sbin/genkaflow-deploy
 cat > /etc/systemd/system/genkaflow-deploy.service <<'UNIT'
 [Unit]
 Description=Pull and deploy GenkaFlow main
 [Service]
 Type=oneshot
-ExecStart=/usr/local/sbin/genkaflow-deploy
+ExecStart=/srv/genkaflow/scripts/deploy-omv.sh
 UNIT
 cat > /etc/systemd/system/genkaflow-deploy.timer <<'UNIT'
 [Unit]
