@@ -148,3 +148,7 @@ python -m unittest discover -s tests -v
 ```
 
 DBスキーマの初期バージョン記録は `migrations/001_initial_schema.sql` です。後続変更は順序付きSQL migrationとして追加し、破壊的変更の自動復元を避けます。
+
+### レビュー後のデプロイ確認
+
+OMVのヘルスチェックは `docker compose port web 8000` から公開ポートを解決します。.envの `GENKA_PORT` を変更した場合もComposeの実効設定を使います。pull対象SHAのGitHub Actions check-run `test` が成功するまで更新しません。CIが実行中なら次回のtimer確認へ延期し、失敗時はデプロイしません。
