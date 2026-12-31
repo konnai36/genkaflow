@@ -223,6 +223,12 @@ def save_monthly(request: Request, period: str, code: str, r: PeriodRecord):
     with connect() as db:
         acquire_write_lock(db)
         write_monthly(db, request, period, code, r)
+        wrong = inventory_check(db, code)
+        if wrong:
+            raise HTTPException(
+                409,
+                f"{wrong}の在庫がマイナスになります。生産数・販売数・初期在庫を確認してください。",
+            )
     return r
 
 
@@ -259,12 +265,6 @@ def write_monthly(db, request, period, code, r):
     )
     if existing is None:
         history.capture(db, period, code)
-    wrong = inventory_check(db, code)
-    if wrong:
-        raise HTTPException(
-            409,
-            f"{wrong}の在庫がマイナスになります。生産数・販売数・初期在庫を確認してください。",
-        )
 
 
 @app.delete("/api/monthly/{period}/{code}")
@@ -347,6 +347,9 @@ def save_inventory_adjustment(
     with connect() as db:
         acquire_write_lock(db)
         write_inventory_adjustment(db, request, period, code, entry)
+        wrong = inventory_check(db, code)
+        if wrong:
+            raise HTTPException(409, f"{wrong}の在庫がマイナスになります")
     return entry
 
 
@@ -362,9 +365,6 @@ def write_inventory_adjustment(db, request, period, code, entry):
            ON CONFLICT(period,code) DO UPDATE SET delta=excluded.delta,reason=excluded.reason""",
         (period, code, entry.delta, entry.reason),
     )
-    wrong = inventory_check(db, code)
-    if wrong:
-        raise HTTPException(409, f"{wrong}の在庫がマイナスになります")
     history.log(
         db,
         request,

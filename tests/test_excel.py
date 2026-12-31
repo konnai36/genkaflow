@@ -148,3 +148,40 @@ class ExcelTest(unittest.TestCase):
             422,
         )
         self.assertEqual(c.get("/api/products").json(), [])
+
+    def test_batch_stock_is_order_independent(self):
+        self.product(opening=0)
+        for kind, rows, edits in [
+            (
+                "monthly",
+                [
+                    ["2025-01", "A", 100, 0, *([1] * 7)],
+                    ["2025-02", "A", 0, 100, *([1] * 7)],
+                ],
+                {"C2": 50, "D3": 50},
+            ),
+            (
+                "inventory-adjustments",
+                [["2025-03", "A", 100, "訂正"], ["2025-04", "A", -100, "訂正"]],
+                {"C2": 50, "C3": -50},
+            ),
+        ]:
+            url = "/api/excel/" + kind
+            wb = self.workbook(kind)
+            for row in rows:
+                wb.active.append(row)
+            self.assertEqual(
+                self.client.post(url + "?apply=true", content=encode(wb)).status_code,
+                200,
+            )
+            wb = self.workbook(kind)
+            wb.active["C2"] = 50
+            self.assertEqual(
+                self.client.post(url + "?apply=true", content=encode(wb)).status_code,
+                409,
+            )
+            for key, value in edits.items():
+                wb.active[key] = value
+            for suffix in ["", "?apply=true"]:
+                r = self.client.post(url + suffix, content=encode(wb))
+                self.assertEqual(r.status_code, 200, r.text)

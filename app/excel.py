@@ -12,6 +12,7 @@ from pydantic import ValidationError
 from . import directory
 from .db import connect, tenant
 from .history import lock
+from .calculations import inventory_check
 
 router = APIRouter(prefix="/api/excel")
 # database table, key length, columns in workbook order
@@ -265,6 +266,7 @@ def import_file(
         old = {key(r): r for r in current}
         seen = set()
         changes = []
+        inventory_codes = set()
         for i, data in rows:
             identity = key(data)
             if (
@@ -284,6 +286,8 @@ def import_file(
                 raise HTTPException(422, f"{i}行目：{label}の値を確認してください")
             except HTTPException as e:
                 raise HTTPException(e.status_code, f"{i}行目：{e.detail}")
+            if kind in ("monthly", "inventory-adjustments"):
+                inventory_codes.add(data["code"])
             changes.append(
                 {
                     "row": i,
@@ -296,6 +300,13 @@ def import_file(
                     ],
                 }
             )
+        # Check the final timeline: Excel rows can arrive in any order.
+        for code in sorted(inventory_codes):
+            wrong = inventory_check(db, code)
+            if wrong:
+                raise HTTPException(
+                    409, f"商品 {code}：{wrong}の在庫がマイナスになります"
+                )
         if not apply:
             db.conn.rollback()
     return {"changes": changes}
