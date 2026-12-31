@@ -28,6 +28,8 @@ async def lifespan(app):
 app = FastAPI(title="GenkaFlow", version="0.2.0", lifespan=lifespan,
               docs_url=None, redoc_url=None, openapi_url=None)
 
+from . import history
+app.include_router(history.router)
 app.include_router(router)
 
 @app.middleware("http")
@@ -47,7 +49,7 @@ async def protect(request: Request, call_next):
         company,request.state.role=ok
         tenant.set(company)
         request.state.login=user
-        if request.method!="GET" and request.state.role in ("viewer","reviewer"):
+        if request.method!="GET" and (request.state.role=="viewer" or (request.state.role=="reviewer" and request.url.path!="/api/verify")):
             return PlainTextResponse("閲覧専用",status_code=403)
         # Prevent cross-origin browser submissions using cached Basic credentials.
         if request.method in ("POST","PUT","PATCH","DELETE") and request.headers.get("x-genka-request") != "1":
@@ -137,12 +139,14 @@ def monthly(period:str):
         return db.all("SELECT * FROM monthly WHERE period=? ORDER BY code",(period,))
 
 @app.put("/api/monthly/{period}/{code}")
-def save_monthly(period:str,code:str,r:PeriodRecord):
+def save_monthly(request:Request,period:str,code:str,r:PeriodRecord):
     period_value(period)
     if (r.period,r.code)!=(period,code): raise HTTPException(400,"年月・商品コードが一致しません")
     fields=("period","code","produced","sold","price","material","packaging","labor","overhead","outsourcing","variable_sales")
     with connect() as db:
         acquire_write_lock(db)
+        history.check(db,period)
+        history.log(db,request,period,"入力",r.model_dump())
         if not db.one("SELECT code FROM products WHERE code=?",(code,)): raise HTTPException(404,"商品が登録されていません")
         db.execute("""INSERT INTO monthly(period,code,produced,sold,price,material,packaging,labor,overhead,outsourcing,variable_sales)
         VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(period,code) DO UPDATE SET
@@ -160,11 +164,13 @@ def get_expense(period:str):
         return db.one("SELECT * FROM expenses WHERE period=?",(period,))
 
 @app.put("/api/expenses/{period}")
-def save_expense(period:str,r:Expense):
+def save_expense(request:Request,period:str,r:Expense):
     period_value(period)
     if r.period!=period: raise HTTPException(400,"年月が一致しません")
     with connect() as db:
         acquire_write_lock(db)
+        history.check(db,period)
+        history.log(db,request,period,"入力",r.model_dump())
         db.execute("""INSERT INTO expenses(period,fixed_sga,interest) VALUES(?,?,?)
         ON CONFLICT(period) DO UPDATE SET fixed_sga=excluded.fixed_sga,interest=excluded.interest""",
                    (period,r.fixed_sga,r.interest))
@@ -266,11 +272,13 @@ def export(period:str):
                     headers={"Content-Disposition":f'attachment; filename="genka-{period}.csv"'})
 
 @app.post("/api/demo")
-def demo(period:str):
+def demo(request:Request,period:str):
     period_value(period)
     # Entire demo is fictional, never copies uploaded spreadsheets.
     with connect() as db:
         acquire_write_lock(db)
+        history.check(db,period)
+        history.log(db,request,period,"入力","架空サンプル")
         if db.one("SELECT code FROM products LIMIT 1") or db.one("SELECT period FROM expenses LIMIT 1"):
             raise HTTPException(409,"サンプルは空のデータベースだけに投入できます")
         demo_rows=[

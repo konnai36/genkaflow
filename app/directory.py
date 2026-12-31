@@ -108,6 +108,21 @@ def company(request: Request, c: Company):
     with connect(True) as db:
         if db.pg:
             db.execute("SELECT pg_advisory_xact_lock(7041201)")
+        old = db.one("SELECT closing FROM companies WHERE code=?", (c.code,))
+        if old and old["closing"] != c.closing:
+            from .db import tenant as current
+
+            token = current.set(c.code)
+            try:
+                with connect() as local:
+                    if local.one("SELECT period FROM actuals LIMIT 1") or local.one(
+                        "SELECT period FROM monthly LIMIT 1"
+                    ):
+                        raise HTTPException(
+                            409, "実績登録後の決算月変更には期間移行が必要です"
+                        )
+            finally:
+                current.reset(token)
         db.execute(
             """INSERT INTO companies VALUES(?,?,?,?,?) ON CONFLICT(code) DO UPDATE SET
         name=excluded.name,closing=excluded.closing,founded=excluded.founded,active=excluded.active""",

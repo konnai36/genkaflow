@@ -29,3 +29,11 @@ input,select{background:#fff;color:var(--ink);border:1px solid #b7c6d9;border-ra
 #masters button{background:#125cb5;color:white;padding:10px 16px;border-radius:6px}
 #masters h2{margin:30px 0 12px}
 @media print{.office a{display:none}}
+#masters [hidden]{display:none}
+#results article{margin:24px 0;background:white;padding:16px}
+#results td{max-width:26em;white-space:normal;overflow-wrap:anywhere}
+@media print{
+#masters :is(a,button,details,form),#results article:not(.printing),.printing tbody tr:nth-child(n+13){display:none}
+#results th,#results td{font-size:8pt;padding:3px;white-space:normal}
+#results .printing::after{content:"概要（先頭12件まで）"}
+}
