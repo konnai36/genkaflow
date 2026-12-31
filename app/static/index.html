@@ -8,14 +8,43 @@
   <script defer src="/static/grid.js"></script>
   <script src="/static/app.js" defer></script>
   <script src="/static/records.js" defer></script>
+  <script defer src="/static/advice.js"></script>
   <script src="/static/analytics.js" defer></script>
 </head>
 <body>
     <main>
       <header><div><h1 id="page-title">ダッシュボード</h1></div>
-        <div class="period-control"><label for="period" title="表示する月を選びます。前後の月の入力や分析にも使います。">対象年月 ⓘ</label><input type="month" id="period" value="2026-12"></div>
+        <div class="period-control"><label for="period" title="表示する月を選びます。前後の月の入力や分析にも使います。">対象年月 ⓘ</label><input type="month" id="period" ><button class="secondary" id="latest-month">最新実績</button></div>
       </header>
       <div id="notice" role="status" aria-live="polite" hidden></div>
+      <section class="view" id="advice" hidden>
+        <article class="panel">
+          <h2>今月のポイント</h2>
+          <p id="quick-review" aria-live="polite"></p>
+          <div id="comparisons"></div>
+        </article>
+        <div class="consult">
+          <article class="panel">
+            <h2>AI講評とアドバイス</h2>
+            <p id="review-text" aria-live="polite"></p>
+            <button class="primary" id="generate-review" disabled>講評を生成</button>
+          </article>
+          <article class="panel">
+            <h2>経営について質問</h2>
+            <form id="ask">
+              <label for="question">対象月・前月・前年同月の集計から回答します</label>
+              <textarea id="question" rows="3" required maxlength="500" placeholder="例：利益率を改善するには、何から見直すべき？"></textarea>
+              <button class="primary" disabled>AIに聞く</button>
+            </form>
+            <p id="answer" aria-live="polite"></p>
+          </article>
+        </div>
+        <article class="panel">
+          <strong id="ai-state" role="status"></strong>
+          <p id="ai-meter"></p>
+          <small>生成時に集計値と入力した質問を表示中のAI接続先に送信します。個人情報や機密情報は入力しないでください。回答は参考情報です。判断前に月次レポートで数値をご確認ください。</small>
+        </article>
+      </section>
       <section class="view" id="dashboard">
         <div id="empty" class="empty" hidden><div><h2>経営データを登録しましょう</h2><p>商品を登録して生産・販売数量と月次経費を入力すると、採算が自動計算されます。</p></div><button id="demo" class="primary">架空サンプルを投入</button></div>
         <div class="metrics" id="metrics"></div>
