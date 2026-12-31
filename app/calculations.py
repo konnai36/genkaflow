@@ -8,6 +8,76 @@ def rate(amount, base):
         return None
     return round(float(Decimal(amount) / Decimal(base) * 100), 2)
 
+def profit_totals(total, fixed_sga, interest):
+    """Apply the same management P&L rules to actuals and hypothetical scenarios."""
+    total.update(fixed_sga=fixed_sga, interest=interest)
+    total["operating_profit"] = total["contribution"] - fixed_sga
+    total["pretax_estimate"] = total["operating_profit"] - interest
+    total["contribution_rate"] = rate(total["contribution"], total["sales"])
+    total["profit_rate"] = rate(total["pretax_estimate"], total["sales"])
+    total["break_even"] = None
+    if total["sales"] > 0 and total["contribution"] > 0:
+        total["break_even"] = int((Decimal(fixed_sga) * total["sales"] / total["contribution"]).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+    return total
+
+def change(value, percent):
+    """Percentage changes use whole units/yen with half-up rounding."""
+    return int((Decimal(value) * (100 + percent) / 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+
+def simulate_report(report, code="", price_change=0, quantity_change=0, cost_change=0,
+                    variable_change=0, fixed_change=0, interest_change=0):
+    """No database writes. Product changes only affect the selected product; period costs affect the company."""
+    scenario_rows = []
+    for r in report["rows"]:
+        applies = not code or r["code"] == code
+        qty = change(r["sold"], quantity_change) if applies else r["sold"]
+        price = change(r["price"], price_change) if applies else r["price"]
+        unit = change(r["unit_cost"], cost_change) if applies else r["unit_cost"]
+        var_unit = change(r["variable_sales"], variable_change) if applies else r["variable_sales"]
+        sales, cost, var_cost = qty * price, qty * unit, qty * var_unit
+        contribution = sales - cost - var_cost
+        scenario_rows.append({
+            "code": r["code"], "name": r["name"], "sold": qty,
+            "price": price, "unit_cost": unit, "variable_sales": var_unit,
+            "sales": sales, "cost": cost, "variable_sales_total": var_cost,
+            "contribution": contribution, "base_contribution": r["contribution"],
+            "contribution_delta": contribution - r["contribution"],
+            "supply_shortfall": max(0, qty-r["opening_qty"]-r["produced"]),
+        })
+    total = {k: sum(r[k] for r in scenario_rows) for k in
+             ("sold","sales","cost","variable_sales_total","contribution")}
+    base = report["totals"]
+    profit_totals(total, change(base["fixed_sga"], fixed_change), change(base["interest"], interest_change))
+    keys = ("sold","sales","cost","variable_sales_total","contribution","fixed_sga","interest",
+            "operating_profit","pretax_estimate","contribution_rate","profit_rate","break_even")
+    deltas = {k: None if total[k] is None or base[k] is None else round(total[k]-base[k],2) for k in keys}
+    return {"period":report["period"],"code":code,"base":{k:base[k] for k in keys},
+            "scenario":total,"delta":deltas,"rows":scenario_rows}
+
+def period_sequence(period, months):
+    year, month = map(int,period.split("-"))
+    end = year*12+month-1
+    return [f"{n//12:04d}-{n%12+1:02d}" for n in range(end-months+1,end+1)]
+
+def trend_report(products, entries, expenses, periods):
+    """Unknown activity and unentered expenses remain null, not zero."""
+    expense_map = {e["period"]:e for e in expenses}
+    out = []
+    for p in periods:
+        report = calculate(products, entries, expense_map.get(p), p)
+        t=report["totals"]
+        has_activity=bool(report["rows"])
+        complete=has_activity and report["expense_entered"]
+        row={"period":p,"has_activity":has_activity,"expense_entered":report["expense_entered"]}
+        for k in ("sales","cost","variable_sales_total","contribution","sold","produced","contribution_rate"):
+            row[k]=t[k] if has_activity else None
+        for k in ("fixed_sga","interest"):
+            row[k]=t[k] if report["expense_entered"] else None
+        for k in ("operating_profit","pretax_estimate","profit_rate","break_even"):
+            row[k]=t[k] if complete else None
+        out.append(row)
+    return out
+
 def calculate(products, entries, expense, period):
     """Cost records are monthly management standard rates, not inventory book values."""
     by_code = {p["code"]: p for p in products}
@@ -38,14 +108,7 @@ def calculate(products, entries, expense, period):
     total = {key: sum(r[key] for r in rows) for key in [
         "sales","cost","manufacturing_cost","variable_sales_total","contribution","produced","sold"]}
     expense = expense or {"fixed_sga": 0, "interest": 0}
-    total.update(fixed_sga=expense["fixed_sga"], interest=expense["interest"])
-    total["operating_profit"] = total["contribution"] - total["fixed_sga"]
-    total["pretax_estimate"] = total["operating_profit"] - total["interest"]
-    total["contribution_rate"] = rate(total["contribution"], total["sales"])
-    total["profit_rate"] = rate(total["pretax_estimate"], total["sales"])
-    total["break_even"] = None
-    if total["sales"] > 0 and total["contribution"] > 0:
-        total["break_even"] = int((Decimal(total["fixed_sga"]) * total["sales"] / total["contribution"]).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+    profit_totals(total, expense["fixed_sga"], expense["interest"])
     # Fixed overhead allocation is only a secondary view, not a discontinuation criterion.
     allocated = 0
     burden = total["fixed_sga"] + total["interest"]

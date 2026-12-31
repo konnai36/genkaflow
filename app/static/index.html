@@ -5,6 +5,7 @@
   <title>GenkaFlow | 原価・経営管理</title>
   <link rel="stylesheet" href="/static/style.css">
   <script src="/static/app.js" defer></script>
+  <script src="/static/analytics.js" defer></script>
 </head>
 <body>
   <div class="shell">
@@ -12,12 +13,14 @@
       <a class="brand" href="/"><span class="mark">G</span><span>GenkaFlow<small>原価・経営管理</small></span></a>
       <nav aria-label="メニュー">
         <button class="nav active" data-view="dashboard">ダッシュボード</button>
+        <button class="nav" data-view="simulation">利益シミュレーター</button>
+        <button class="nav" data-view="reports">月次経営レポート</button>
         <button class="nav" data-view="products">商品マスター</button>
         <button class="nav" data-view="monthly">生産・販売入力</button>
         <button class="nav" data-view="expenses">月次経費</button>
         <button class="nav" data-view="inventory">在庫数量</button>
       </nav>
-      <div class="aside-foot">GenkaFlow v0.1<br>管理会計・試行版</div>
+      <div class="aside-foot">GenkaFlow v0.2<br>原価・経営分析</div>
     </aside>
     <main>
       <header><div><p class="eyebrow">経営管理</p><h1 id="page-title">ダッシュボード</h1></div>
@@ -27,6 +30,22 @@
       <section class="view" id="dashboard">
         <div id="empty" class="empty" hidden><div><h2>経営データを登録しましょう</h2><p>商品を登録して生産・販売数量と月次経費を入力すると、採算が自動計算されます。</p></div><button id="demo" class="primary">架空サンプルを投入</button></div>
         <div class="metrics" id="metrics"></div>
+        <div class="analytics-grid">
+          <article class="panel trend-panel">
+            <div class="panel-heading"><div><h2>売上と収益の推移</h2><p>対象月を含む直近12か月・単位：万円</p></div><button class="secondary jump" data-target="reports">月次レポート</button></div>
+            <div class="chart-title"><span class="legend-dot sales-dot"></span> 売上高</div>
+            <canvas class="trend-canvas" id="sales-chart" role="img" aria-label="12か月の売上高推移"></canvas>
+            <div class="chart-title"><span class="legend-dot profit-dot"></span> 営業利益（試算）</div>
+            <canvas class="profit-canvas" id="profit-chart" role="img" aria-label="12か月の営業利益推移"></canvas>
+            <p class="note">月次経費未入力の月は営業利益を表示しません。</p>
+          </article>
+          <article class="panel ranking-panel">
+            <div class="panel-heading"><div><h2>商品別 貢献利益</h2><p>変動費控除後・固定費配賦前（万円）</p></div></div>
+            <canvas class="rank-canvas" id="ranking-chart" role="img" aria-label="商品別貢献利益ランキング"></canvas>
+            <div id="ranking-summary" class="ranking-summary"></div>
+            <button class="primary full-width jump" data-target="simulation">利益をシミュレーション</button>
+          </article>
+        </div>
         <div class="dashboard-grid">
           <article class="panel"><div class="panel-heading"><div><h2>利益構造</h2><p>月次管理会計</p></div></div><div id="structure"></div></article>
           <article class="panel"><div class="panel-heading"><div><h2>損益分岐点</h2><p>変動費率を一定とする試算</p></div></div><div id="breakeven"></div></article>
@@ -34,6 +53,51 @@
         <article class="panel"><div class="panel-heading"><div><h2>商品別採算</h2><p>固定費・金利は販売数量による配賦</p></div><a id="export" class="secondary" href="#">CSV出力</a></div>
           <div class="table-scroll"><table><thead><tr><th>商品</th><th class="num">販売数</th><th class="num">売上高</th><th class="num">貢献利益</th><th class="num">貢献利益率</th><th class="num">配賦後利益</th><th class="num">期末在庫</th></tr></thead><tbody id="profit-rows"></tbody></table></div>
           <p class="note">販売数量×標準単価で計算する管理会計です。会計上の純利益・在庫評価額ではありません。</p>
+        </article>
+      </section>
+      <section class="view" id="simulation" hidden>
+        <div class="section-intro"><div><h2>利益シミュレーター</h2><p>基準月の実績をもとに、価格・数量・費用を変えた場合の会社全体の利益を試算します。元の実績は変更しません。</p></div><button id="sim-reset" class="secondary">条件リセット</button></div>
+        <div id="sim-status" class="inline-status" role="status" aria-live="polite"></div>
+        <div class="simulation-layout">
+          <article class="panel sim-controls"><h2>シミュレーション条件</h2>
+            <label class="field-label">対象商品<select id="sim-code"><option value="">全商品</option></select></label>
+            <p class="small-label">シナリオ</p>
+            <div class="presets"><button class="secondary preset" data-preset="down">慎重</button><button class="secondary preset" data-preset="base">現状</button><button class="secondary preset" data-preset="up">成長</button></div>
+            <div id="sim-sliders"></div>
+            <p class="note">単価・数量・費用の増減率を指定します。固定費と金利は会社全体に適用。1円・1個単位で四捨五入します。</p>
+          </article>
+          <div class="simulation-results">
+            <div id="sim-kpis" class="metrics sim-metrics"></div>
+            <article class="panel"><div class="panel-heading"><div><h2>現状と変更後の比較</h2><p>単位：万円</p></div><button class="secondary print-action">印刷・PDF</button></div>
+              <div class="chart-legend"><span><i class="legend-dot baseline-dot"></i> 基準実績</span><span><i class="legend-dot scenario-dot"></i> シナリオ</span></div>
+              <canvas id="sim-chart" class="sim-canvas" role="img" aria-label="売上・貢献利益・税引前利益シミュレーション比較"></canvas>
+              <div class="table-scroll"><table><thead><tr><th>指標</th><th class="num">基準実績</th><th class="num">変更後</th><th class="num">増減</th></tr></thead><tbody id="sim-comparison"></tbody></table></div>
+            </article>
+            <article class="panel"><h2>商品別の影響</h2><div id="sim-warnings"></div><div class="table-scroll"><table><thead><tr><th>商品</th><th class="num">販売数</th><th class="num">貢献利益</th><th class="num">貢献利益増減</th><th class="num">供給不足数</th></tr></thead><tbody id="sim-items"></tbody></table></div><p class="note">将来の生産追加は仮定していません。数量増加は需要の仮定であり、販売や利益の実現を保証するものではありません。</p></article>
+          </div>
+        </div>
+      </section>
+      <section class="view" id="reports" hidden>
+        <div class="section-intro"><div><h2>月次経営レポート</h2><p>経営者向けのA4縦1枚。重要指標と判断材料を集約します。</p></div><div class="report-actions"><a id="trend-export" href="#" class="secondary">12か月CSV</a><a id="report-pdf" class="primary download" href="#" download>A4 PDF出力</a></div></div>
+        <article class="panel report-sheet" id="executive-report">
+          <div class="report-heading"><div><div class="report-brand">GenkaFlow / MANAGEMENT REPORT</div><h2>月次経営レポート</h2></div><div class="report-period" id="report-period"></div></div>
+          <div id="report-state" class="inline-status"></div>
+          <div class="metrics report-metrics" id="report-kpis"></div>
+          <div class="executive-grid">
+            <div class="executive-block"><h3>売上・収益の推移</h3><p class="caption-small">直近6か月・万円</p><canvas id="report-chart" class="report-canvas" role="img" aria-label="直近6か月の売上高と貢献利益の推移"></canvas><div class="chart-legend mini-legend"><span><i class="legend-dot sales-dot"></i> 売上高</span><span><i class="legend-dot profit-dot"></i> 貢献利益</span></div></div>
+            <div class="executive-block"><h3>収益構造・損益分岐点</h3><div id="report-cost-summary"></div></div>
+          </div>
+          <h3>月次損益・前月比較 <span class="caption-small">（円）</span></h3>
+          <div class="table-scroll"><table class="compact"><thead><tr><th>指標</th><th class="num">前月</th><th class="num">当月</th><th class="num">増減</th></tr></thead><tbody id="report-comparison"></tbody></table></div>
+          <h3>商品別採算・注目商品 <span class="caption-small">（円）</span></h3>
+          <div class="table-scroll"><table class="compact executive-products"><thead><tr><th>商品</th><th class="num">売上高</th><th class="num">貢献利益</th><th class="num">貢献率</th><th class="num">配賦後利益</th></tr></thead><tbody id="report-items"></tbody></table></div>
+          <h3>経営判断のポイント</h3><ul class="report-findings" id="report-findings"></ul>
+          <p class="note report-foot">管理会計・標準単価方式／未入力は「—」／固定費配賦後の赤字だけで製造中止を判断しないこと。正式な決算書・資金繰り表ではありません。注目商品は貢献利益上位3件・下位2件（重複除外）。</p>
+        </article>
+        <article class="panel report-detail"><div class="panel-heading"><div><h2>分析明細</h2><p>画面閲覧用・A4レポートの印刷対象外</p></div></div>
+          <h3>製造原価の内訳</h3><div class="report-split"><div class="table-scroll"><table><thead><tr><th>項目（販売分）</th><th class="num">円</th></tr></thead><tbody id="report-costs"></tbody></table></div><canvas id="cost-chart" class="cost-canvas" role="img" aria-label="販売分製造原価の内訳"></canvas></div>
+          <h3>全商品の採算</h3><div class="table-scroll"><table><thead><tr><th>商品</th><th class="num">売上高</th><th class="num">貢献利益</th><th class="num">貢献率</th><th class="num">配賦後利益</th></tr></thead><tbody id="report-all-items"></tbody></table></div>
+          <h3>直近12か月の月次推移</h3><div class="table-scroll"><table><thead><tr><th>年月</th><th class="num">売上高</th><th class="num">貢献利益</th><th class="num">営業利益</th><th class="num">税引前利益</th></tr></thead><tbody id="report-trend"></tbody></table></div>
         </article>
       </section>
       <section class="view" id="products" hidden>

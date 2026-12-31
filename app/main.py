@@ -7,12 +7,13 @@ import base64
 from contextlib import asynccontextmanager
 from pathlib import Path
 from datetime import date
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request, Query
 from fastapi.responses import PlainTextResponse, FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ConfigDict, field_validator
 from .db import connect, initialize
-from .calculations import calculate, inventory_check
+from .calculations import calculate, inventory_check, simulate_report, period_sequence, trend_report
+from .executive_pdf import generate_pdf
 
 STATIC = Path(__file__).parent / "static"
 PERIOD_RE = re.compile(r"^[12][0-9]{3}-(0[1-9]|1[0-2])$")
@@ -25,7 +26,7 @@ async def lifespan(app):
     initialize()
     yield
 
-app = FastAPI(title="GenkaFlow", version="0.1.0", lifespan=lifespan,
+app = FastAPI(title="GenkaFlow", version="0.2.0", lifespan=lifespan,
               docs_url=None, redoc_url=None, openapi_url=None)
 
 @app.middleware("http")
@@ -176,6 +177,67 @@ def report_data(period):
 @app.get("/api/report")
 def report(period:str):
     return report_data(period)
+
+def trend_data(period, months):
+    period_value(period)
+    window = period_sequence(period, months)
+    with connect() as db:
+        if db.pg:
+            db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+        else:
+            db.execute("BEGIN")
+        products=db.all("SELECT * FROM products ORDER BY code")
+        records=db.all("SELECT * FROM monthly WHERE period<=? ORDER BY period,code",(period,))
+        expenses=db.all("SELECT * FROM expenses WHERE period>=? AND period<=? ORDER BY period",(window[0],period))
+    return trend_report(products,records,expenses,window)
+
+@app.get("/api/report/pdf")
+def executive_pdf(period:str):
+    period_value(period)
+    window=period_sequence(period,12)
+    with connect() as db:
+        if db.pg:
+            db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+        else:
+            db.execute("BEGIN")
+        products=db.all("SELECT * FROM products ORDER BY code")
+        records=db.all("SELECT * FROM monthly WHERE period<=? ORDER BY period,code",(period,))
+        expenses=db.all("SELECT * FROM expenses WHERE period>=? AND period<=? ORDER BY period",(window[0],period))
+    expense=next((r for r in expenses if r["period"]==period),None)
+    r=calculate(products,records,expense,period)
+    history=trend_report(products,records,expenses,window)
+    return Response(generate_pdf(r,history),media_type="application/pdf",
+                    headers={"Content-Disposition":f'attachment; filename="genka-management-{period}.pdf"'})
+
+@app.get("/api/trend")
+def trend(period:str, months:int=Query(12,ge=1,le=24)):
+    return trend_data(period,months)
+
+@app.get("/api/trend/export")
+def export_trend(period:str, months:int=Query(12,ge=1,le=24)):
+    rows=trend_data(period,months)
+    keys=("period","sales","cost","variable_sales_total","contribution","fixed_sga","operating_profit","interest",
+          "pretax_estimate","profit_rate","break_even","sold","produced")
+    out=io.StringIO()
+    writer=csv.writer(out)
+    writer.writerow(["年月","売上高","販売分製造原価","変動販売費","貢献利益","固定販管費","営業利益試算","支払金利",
+                     "税引前利益試算","税引前利益率(%)","営業損益分岐点","販売数量","生産数量"])
+    for r in rows:
+        writer.writerow([r[k] for k in keys])
+    return Response(out.getvalue().encode("utf-8-sig"),media_type="text/csv",
+                    headers={"Content-Disposition":f'attachment; filename="genka-trend-{period}.csv"'})
+
+@app.get("/api/simulation")
+def simulation(period:str, code:str="", price_change:int=Query(0,ge=-100,le=300),
+               quantity_change:int=Query(0,ge=-100,le=300), cost_change:int=Query(0,ge=-100,le=300),
+               variable_change:int=Query(0,ge=-100,le=300), fixed_change:int=Query(0,ge=-100,le=300),
+               interest_change:int=Query(0,ge=-100,le=300)):
+    r=report_data(period)
+    if not r["rows"] or not r["expense_entered"]:
+        raise HTTPException(409,"基準月の生産・販売実績と月次経費を入力してください。")
+    if code and not any(x["code"]==code for x in r["rows"]):
+        raise HTTPException(404,"基準月に対象商品の実績がありません。")
+    return simulate_report(r,code,price_change,quantity_change,cost_change,variable_change,fixed_change,interest_change)
 
 @app.get("/api/periods")
 def periods():

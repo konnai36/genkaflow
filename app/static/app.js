@@ -22,6 +22,7 @@ function display(viewName){
   view=viewName;
   document.querySelectorAll(".view").forEach(e=>e.hidden=e.id!==view);
   document.querySelectorAll(".nav").forEach(e=>{e.classList.toggle("active",e.dataset.view===view);e.setAttribute("aria-current",e.dataset.view===view?"page":"false");if(e.dataset.view===view)$("page-title").textContent=e.textContent});
+  if(window.GenkaAnalytics)window.GenkaAnalytics.show(view);
 }
 function metric(label,value,sub,cls=""){return '<div class="metric"><small>'+esc(label)+'</small><strong class="'+cls+'">'+esc(value)+'</strong><p>'+esc(sub)+'</p></div>'}
 function line(label,value,cls=""){return '<div class="summary-line '+cls+'"><span>'+esc(label)+'</span><strong>'+esc(value)+'</strong></div>'}
@@ -60,11 +61,12 @@ async function refresh(){
   const token=++generation, p=month.value;
   if(!p){notice("対象年月を選択してください",true);return}
   try{
-    const [ps,rs,r,e]=await Promise.all([api("products"),api("monthly?period="+p),api("report?period="+p),api("expenses?period="+p)]);
+    const [ps,rs,r,e,history]=await Promise.all([api("products"),api("monthly?period="+p),api("report?period="+p),api("expenses?period="+p),api("trend?period="+p+"&months=12")]);
     if(token!==generation)return;
     products=ps;records=rs;report=r;renderProducts();renderReport();renderMonthly();
     populateMonth($("monthly-form").elements.code.value);
     const f=$("expense-form");f.elements.fixed_sga.value=e?.fixed_sga??0;f.elements.interest.value=e?.interest??0;
+    if(window.GenkaAnalytics)window.GenkaAnalytics.update(r,history);
   }catch(e){if(token===generation)notice(e.message,true)}
 }
 document.querySelectorAll(".nav").forEach(e=>e.addEventListener("click",()=>display(e.dataset.view)));
@@ -80,4 +82,3 @@ submit("product-form",p=>api("products/"+encodeURIComponent(p.code),"PUT",p));
 submit("monthly-form",r=>api("monthly/"+month.value+"/"+encodeURIComponent(r.code),"PUT",{...r,period:month.value}));
 submit("expense-form",e=>api("expenses/"+month.value,"PUT",{...e,period:month.value}));
 $("demo").addEventListener("click",async()=>{if(!confirm("架空のサンプル商品・実績・費用を登録しますか？"))return;try{await api("demo?period="+month.value,"POST");notice("架空サンプルを登録しました");await refresh()}catch(e){notice(e.message,true)}});
-refresh();
