@@ -36,8 +36,7 @@ function showError(e) {
   msg.scrollIntoView();
 }
 async function load() {
-  document.querySelector("#back").href = "/" + location.search;
-  const d = await request("directory");
+  const d = await window.companyDirectory;
   const roles = {
     admin: "全社管理者",
     editor: "入力者",
@@ -46,13 +45,6 @@ async function load() {
   };
   msg.textContent =
     d.companies.find((c) => c.code === d.current).name + " ／ " + roles[d.role];
-  for (const c of d.companies.filter((c) => c.active)) {
-    add(
-      document.querySelector("#switcher"),
-      "a",
-      c.name + " (" + c.code + ")",
-    ).href = "?company=" + c.code;
-  }
   function panel(title, path, rows, fields) {
     const section = add(root, "section");
     add(section, "h2", title);
