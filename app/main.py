@@ -36,7 +36,7 @@ async def lifespan(app):
 
 app = FastAPI(
     title="GenkaFlow",
-    version="0.3.0-dev",
+    version="0.3.0",
     lifespan=lifespan,
     docs_url=None,
     redoc_url=None,
@@ -121,7 +121,7 @@ def home():
 def health():
     with connect() as db:
         db.execute("SELECT 1")
-    return {"status": "ok"}
+    return {"status": "ok", "version": app.version}
 
 
 class Product(BaseModel):
