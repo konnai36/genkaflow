@@ -25,9 +25,10 @@ def identity(user, password, selected):
             password.encode(), os.getenv("GENKA_PASSWORD", "").encode()
         ):
             return
-        role = "admin" if password else "editor"
+        allow_blank_admin = os.getenv("GENKA_ALLOW_BLANK_ADMIN") == "1"
+        role = "admin" if password or allow_blank_admin else "editor"
         company = selected or "DEFAULT"
-        if not password and company != "DEFAULT":
+        if role == "editor" and company != "DEFAULT":
             return False
     else:
         with connect(True) as db:
