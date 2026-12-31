@@ -12,3 +12,6 @@ data/
 *.xlsx
 *.xls
 *.zip
+.env
+*.dump
+backups/

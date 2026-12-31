@@ -61,7 +61,7 @@ async function refresh(){
   const token=++generation, p=month.value;
   if(!p){notice("対象年月を選択してください",true);return}
   try{
-    const [ps,rs,r,e,history]=await Promise.all([api("products"),api("monthly?period="+p),api("report?period="+p),api("expenses?period="+p),api("trend?period="+p+"&months=12")]);
+    const [ps,rs,r,e,history]=await Promise.all([api("products"),api("monthly?period="+p),api("report?period="+p),api("expenses?period="+p),api("trend?period="+p+"&months="+($("trend-range")?.value==="24"?24:12))]);
     if(token!==generation)return;
     products=ps;records=rs;report=r;renderProducts();renderReport();renderMonthly();
     populateMonth($("monthly-form").elements.code.value);
@@ -71,6 +71,7 @@ async function refresh(){
 }
 document.querySelectorAll(".nav").forEach(e=>e.addEventListener("click",()=>display(e.dataset.view)));
 month.addEventListener("change",refresh);
+$("trend-range").addEventListener("change",refresh);
 $("monthly-form").elements.code.addEventListener("change",e=>populateMonth(e.target.value));
 $("product-rows").addEventListener("click",e=>{if(e.target.matches(".edit-product")){const p=products[Number(e.target.dataset.index)],f=$("product-form");for(const key of Object.keys(p))f.elements[key].value=p[key];f.scrollIntoView({behavior:"smooth"})}});
 $("monthly-rows").addEventListener("click",e=>{if(e.target.matches(".edit-month")){populateMonth(report.rows[Number(e.target.dataset.index)].code);$("monthly-form").scrollIntoView({behavior:"smooth"})}});

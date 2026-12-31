@@ -21,7 +21,7 @@ services:
       - "${GENKA_BIND:-127.0.0.1}:${GENKA_PORT:-8085}:8000"
     environment:
       GENKA_USER: ${GENKA_USER:-admin}
-      GENKA_PASSWORD: ${GENKA_PASSWORD:?Set GENKA_PASSWORD in .env}
+      GENKA_PASSWORD: ${GENKA_PASSWORD-}
       DB_HOST: db
       DB_NAME: genka
       DB_USER: genka

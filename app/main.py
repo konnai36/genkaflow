@@ -21,8 +21,6 @@ MAX_VALUE = 1_000_000
 
 @asynccontextmanager
 async def lifespan(app):
-    if len(os.getenv("GENKA_PASSWORD", "")) < 12:
-        raise RuntimeError("GENKA_PASSWORD must have at least 12 characters")
     initialize()
     yield
 

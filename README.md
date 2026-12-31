@@ -25,7 +25,7 @@ git clone https://github.com/konnai36/genkaflow.git /srv/genkaflow
 cd /srv/genkaflow
 umask 077
 if [ ! -f .env ]; then
-  printf 'GENKA_USER=admin\nGENKA_PASSWORD=%s\nPOSTGRES_PASSWORD=%s\nGENKA_BIND=127.0.0.1\nGENKA_PORT=8085\n' "$(openssl rand -hex 20)" "$(openssl rand -hex 24)" > .env
+  printf 'GENKA_USER=admin\nGENKA_PASSWORD=\nPOSTGRES_PASSWORD=%s\nGENKA_BIND=127.0.0.1\nGENKA_PORT=8085\n' "$(openssl rand -hex 24)" > .env
 fi
 docker compose config -q
 docker compose up -d --build
@@ -40,7 +40,9 @@ Webアプリは初期設定でホストの127.0.0.1:8085だけに公開します
 ssh -L 8085:127.0.0.1:8085 your-user@OMV_HOST
 ```
 
-ブラウザで http://localhost:8085/ を開き、.env の GENKA_USER と GENKA_PASSWORD でログインします。
+ブラウザで http://localhost:8085/ を開きます。初期ユーザー名は `admin` で、パスワード欄は空欄のままログインします。
+パスワードを変更するには、`.env` の `GENKA_PASSWORD=` に任意のパスワードを設定し、`docker compose up -d web` で反映します。最小文字数の制限はありません。
+LANやトンネル経由で利用する場合は、先にパスワードを設定してください。
 LANで直接使う場合は、TLS終端とファイアウォールを設定してください。HTTP Basic認証はHTTPSなしでは安全でないため、インターネットに直接公開しないこと。Cloudflare Tunnel を使う場合は認証済み利用者限定の Access ポリシーを設定し、HTTPS経由でのみ接続してください。企業データの公開や複数会社での運用はまだ不可です。
 
 公開リポジトリには実在企業のExcel、データのCSV、バックアップ、.envをコミットしないでください。
@@ -107,7 +109,7 @@ python -m venv .venv
 . .venv/bin/activate
 pip install -r requirements.txt httpx
 python -m unittest discover -s tests -v
-GENKA_PASSWORD=local-only-long-password uvicorn app.main:app --host 127.0.0.1 --port 8000
+uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
 ## 次期開発
@@ -121,3 +123,28 @@ GENKA_PASSWORD=local-only-long-password uvicorn app.main:app --host 127.0.0.1 --
 ### 制約
 
 v0.2は単一企業・管理者1人、整数円・数量での試行版。Excel自動取込、正式な財務会計、税計算、個別ユーザー、監査ログ、DBマイグレーション運用、インターネット公開の安全性は未完成。ローカルでのテストと Docker 実機の動作確認は別です。
+
+## 開発・本番リリース運用
+
+OMVの初回セットアップは管理者権限で実行します。
+
+```sh
+sudo bash setup-production.sh
+```
+
+スクリプトはTCP/8085の競合をdocker psとssで確認し、.envを作成してsystemd timerを設定します。OMVは2分ごとにmainをpullし、更新前にPostgreSQLのcustom-formatバックアップを作成・一覧検証してから再ビルドします。flockでデプロイを排他します。ヘルスチェック失敗時はアプリrevisionを戻します。DBは自動復元しません。非互換なDB変更で失敗した場合は手動復旧が必要です。
+
+バックアップは `/srv/genkaflow-backups` に保存し30日を超えたファイルを削除します。保護された別媒体への複製と復元リハーサルを運用してください。復元ではDB停止中にデータ損失範囲を確認します。
+
+Codex Cloud / Dev Containerは `.devcontainer/devcontainer.json` と `compose.dev.yaml` を利用します。開発DBとvolumeは本番から分離し、架空の認証情報を使います。実企業データ、.env、本番DBバックアップを開発環境へ複製しないでください。
+
+GitHub ActionsはPRとmainへのpushでテストします。PRブランチは本番へ反映されません。CI成功後にOMVがmainをpullします。
+
+```sh
+python -m venv .venv
+. .venv/bin/activate
+pip install -r requirements.txt httpx
+python -m unittest discover -s tests -v
+```
+
+DBスキーマの初期バージョン記録は `migrations/001_initial_schema.sql` です。後続変更は順序付きSQL migrationとして追加し、破壊的変更の自動復元を避けます。

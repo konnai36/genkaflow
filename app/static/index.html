@@ -23,8 +23,8 @@
       <div class="aside-foot">GenkaFlow v0.2<br>原価・経営分析</div>
     </aside>
     <main>
-      <header><div><p class="eyebrow">経営管理</p><h1 id="page-title">ダッシュボード</h1></div>
-        <div class="period-control"><label for="period">対象年月</label><input type="month" id="period" value="2026-12"></div>
+      <header><div><p class="eyebrow">経営管理</p><h1 id="page-title">ダッシュボード</h1><p class="note">項目名にマウスを重ねるか、キーボードでフォーカスすると説明が表示されます。</p></div>
+        <div class="period-control"><label for="period" title="表示する月を選びます。前後の月の入力や分析にも使います。">対象年月 ⓘ</label><input type="month" id="period" value="2026-12"></div>
       </header>
       <div id="notice" role="status" aria-live="polite" hidden></div>
       <section class="view" id="dashboard">
@@ -33,10 +33,12 @@
         <div class="analytics-grid">
           <article class="panel trend-panel">
             <div class="panel-heading"><div><h2>売上と収益の推移</h2><p>対象月を含む直近12か月・単位：万円</p></div><button class="secondary jump" data-target="reports">月次レポート</button></div>
-            <div class="chart-title"><span class="legend-dot sales-dot"></span> 売上高</div>
-            <canvas class="trend-canvas" id="sales-chart" role="img" aria-label="12か月の売上高推移"></canvas>
-            <div class="chart-title"><span class="legend-dot profit-dot"></span> 営業利益（試算）</div>
-            <canvas class="profit-canvas" id="profit-chart" role="img" aria-label="12か月の営業利益推移"></canvas>
+            <div class="trend-controls" aria-label="グラフ期間">
+              <label for="trend-range">表示期間</label>
+              <select id="trend-range"><option value="12">月別・1年</option><option value="24">月別・2年</option><option value="annual">年別・2年</option></select>
+            </div>
+            <div class="chart-legend"><span><i class="legend-dot sales-dot"></i> 売上高</span><span><i class="legend-dot profit-dot"></i> 営業利益（試算）</span></div>
+            <canvas class="trend-canvas" id="sales-chart" role="img" aria-label="売上高と営業利益の推移"></canvas>
             <p class="note">月次経費未入力の月は営業利益を表示しません。</p>
           </article>
           <article class="panel ranking-panel">
@@ -48,11 +50,11 @@
         </div>
         <div class="dashboard-grid">
           <article class="panel"><div class="panel-heading"><div><h2>利益構造</h2><p>月次管理会計</p></div></div><div id="structure"></div></article>
-          <article class="panel"><div class="panel-heading"><div><h2>損益分岐点</h2><p>変動費率を一定とする試算</p></div></div><div id="breakeven"></div></article>
+          <article class="panel"><div class="panel-heading"><div><h2 title="売上と費用がちょうど同じになり、利益がゼロになる売上額です。">損益分岐点 ⓘ</h2><p>変動費率が一定の場合の試算。金利は含みません。</p></div></div><div id="breakeven"></div></article>
         </div>
         <article class="panel"><div class="panel-heading"><div><h2>商品別採算</h2><p>固定費・金利は販売数量による配賦</p></div><a id="export" class="secondary" href="#">CSV出力</a></div>
-          <div class="table-scroll"><table><thead><tr><th>商品</th><th class="num">販売数</th><th class="num">売上高</th><th class="num">貢献利益</th><th class="num">貢献利益率</th><th class="num">配賦後利益</th><th class="num">期末在庫</th></tr></thead><tbody id="profit-rows"></tbody></table></div>
-          <p class="note">販売数量×標準単価で計算する管理会計です。会計上の純利益・在庫評価額ではありません。</p>
+          <div class="table-scroll"><table><thead><tr><th>商品</th><th class="num">販売数</th><th class="num" title="販売数×平均販売単価">売上高 ⓘ</th><th class="num" title="売上から販売分の製造原価と変動販売費を引いた利益。固定費を払う前の商品ごとの稼ぐ力です。">貢献利益 ⓘ</th><th class="num">貢献利益率</th><th class="num">配賦後利益</th><th class="num">期末在庫</th></tr></thead><tbody id="profit-rows"></tbody></table></div>
+          <p class="note">貢献利益は売上から商品ごとの変動費を引いた額です。配賦後利益は固定費と金利を販売数で割り振って引いた試算です。会計上の純利益や在庫金額ではありません。</p>
         </article>
       </section>
       <section class="view" id="simulation" hidden>
@@ -73,7 +75,7 @@
               <canvas id="sim-chart" class="sim-canvas" role="img" aria-label="売上・貢献利益・税引前利益シミュレーション比較"></canvas>
               <div class="table-scroll"><table><thead><tr><th>指標</th><th class="num">基準実績</th><th class="num">変更後</th><th class="num">増減</th></tr></thead><tbody id="sim-comparison"></tbody></table></div>
             </article>
-            <article class="panel"><h2>商品別の影響</h2><div id="sim-warnings"></div><div class="table-scroll"><table><thead><tr><th>商品</th><th class="num">販売数</th><th class="num">貢献利益</th><th class="num">貢献利益増減</th><th class="num">供給不足数</th></tr></thead><tbody id="sim-items"></tbody></table></div><p class="note">将来の生産追加は仮定していません。数量増加は需要の仮定であり、販売や利益の実現を保証するものではありません。</p></article>
+            <article class="panel"><h2>商品別の影響</h2><div id="sim-warnings"></div><div class="table-scroll"><table><thead><tr><th>商品</th><th class="num">販売数</th><th class="num" title="売上から販売分の製造原価と変動販売費を引いた利益。固定費を払う前の商品ごとの稼ぐ力です。">貢献利益 ⓘ</th><th class="num">貢献利益増減</th><th class="num">供給不足数</th></tr></thead><tbody id="sim-items"></tbody></table></div><p class="note">将来の生産追加は仮定していません。数量増加は需要の仮定であり、販売や利益の実現を保証するものではありません。</p></article>
           </div>
         </div>
       </section>
@@ -90,50 +92,50 @@
           <h3>月次損益・前月比較 <span class="caption-small">（円）</span></h3>
           <div class="table-scroll"><table class="compact"><thead><tr><th>指標</th><th class="num">前月</th><th class="num">当月</th><th class="num">増減</th></tr></thead><tbody id="report-comparison"></tbody></table></div>
           <h3>商品別採算・注目商品 <span class="caption-small">（円）</span></h3>
-          <div class="table-scroll"><table class="compact executive-products"><thead><tr><th>商品</th><th class="num">売上高</th><th class="num">貢献利益</th><th class="num">貢献率</th><th class="num">配賦後利益</th></tr></thead><tbody id="report-items"></tbody></table></div>
+          <div class="table-scroll"><table class="compact executive-products"><thead><tr><th>商品</th><th class="num" title="販売数×平均販売単価">売上高 ⓘ</th><th class="num" title="売上から販売分の製造原価と変動販売費を引いた利益。固定費を払う前の商品ごとの稼ぐ力です。">貢献利益 ⓘ</th><th class="num">貢献率</th><th class="num">配賦後利益</th></tr></thead><tbody id="report-items"></tbody></table></div>
           <h3>経営判断のポイント</h3><ul class="report-findings" id="report-findings"></ul>
           <p class="note report-foot">管理会計・標準単価方式／未入力は「—」／固定費配賦後の赤字だけで製造中止を判断しないこと。正式な決算書・資金繰り表ではありません。注目商品は貢献利益上位3件・下位2件（重複除外）。</p>
         </article>
         <article class="panel report-detail"><div class="panel-heading"><div><h2>分析明細</h2><p>画面閲覧用・A4レポートの印刷対象外</p></div></div>
           <h3>製造原価の内訳</h3><div class="report-split"><div class="table-scroll"><table><thead><tr><th>項目（販売分）</th><th class="num">円</th></tr></thead><tbody id="report-costs"></tbody></table></div><canvas id="cost-chart" class="cost-canvas" role="img" aria-label="販売分製造原価の内訳"></canvas></div>
-          <h3>全商品の採算</h3><div class="table-scroll"><table><thead><tr><th>商品</th><th class="num">売上高</th><th class="num">貢献利益</th><th class="num">貢献率</th><th class="num">配賦後利益</th></tr></thead><tbody id="report-all-items"></tbody></table></div>
-          <h3>直近12か月の月次推移</h3><div class="table-scroll"><table><thead><tr><th>年月</th><th class="num">売上高</th><th class="num">貢献利益</th><th class="num">営業利益</th><th class="num">税引前利益</th></tr></thead><tbody id="report-trend"></tbody></table></div>
+          <h3>全商品の採算</h3><div class="table-scroll"><table><thead><tr><th>商品</th><th class="num" title="販売数×平均販売単価">売上高 ⓘ</th><th class="num" title="売上から販売分の製造原価と変動販売費を引いた利益。固定費を払う前の商品ごとの稼ぐ力です。">貢献利益 ⓘ</th><th class="num">貢献率</th><th class="num">配賦後利益</th></tr></thead><tbody id="report-all-items"></tbody></table></div>
+          <h3>直近12か月の月次推移</h3><div class="table-scroll"><table><thead><tr><th>年月</th><th class="num" title="販売数×平均販売単価">売上高 ⓘ</th><th class="num" title="売上から販売分の製造原価と変動販売費を引いた利益。固定費を払う前の商品ごとの稼ぐ力です。">貢献利益 ⓘ</th><th class="num">営業利益</th><th class="num">税引前利益</th></tr></thead><tbody id="report-trend"></tbody></table></div>
         </article>
       </section>
       <section class="view" id="products" hidden>
         <article class="panel"><h2>商品登録・変更</h2><p class="note">初期在庫は登録済みの全月次データより前の在庫数量です。</p>
         <form id="product-form" class="form-grid">
-          <label>商品コード<input name="code" required maxlength="40" pattern="[A-Za-z0-9_-]+" placeholder="P-001"></label>
-          <label>商品名<input name="name" required maxlength="100" placeholder="商品名"></label>
-          <label>初期在庫数<input name="opening_qty" required type="number" min="0" step="1" value="0"></label>
+          <label title="一覧や入力で商品を区別する短い英数字です。">商品コード ⓘ<input name="code" required maxlength="40" pattern="[A-Za-z0-9_-]+" placeholder="P-001"></label>
+          <label title="商品一覧やレポートに表示する名前です。">商品名 ⓘ<input name="name" required maxlength="100" placeholder="商品名"></label>
+          <label title="登録した月次データより前に持っていた個数です.">初期在庫数 ⓘ<input name="opening_qty" required type="number" min="0" step="1" value="0"></label>
           <div class="actions"><button class="primary" type="submit">保存</button><button class="secondary" type="reset">クリア</button></div>
         </form></article>
         <article class="panel"><h2>商品一覧</h2><div class="table-scroll"><table><thead><tr><th>商品コード</th><th>商品名</th><th class="num">初期在庫</th><th>操作</th></tr></thead><tbody id="product-rows"></tbody></table></div></article>
       </section>
       <section class="view" id="monthly" hidden>
-        <article class="panel"><h2>生産・販売実績</h2><p class="note">同じ商品・年月は上書き更新されます。原価は1個当たりの円額です。</p>
+        <article class="panel"><h2>生産・販売実績</h2><p class="note">対象年月の商品ごとに入力します。同じ商品・年月を保存すると内容が更新されます。原価欄は1個あたりの円額です。固定費や金利は「月次経費」で入力します。</p>
         <form id="monthly-form" class="form-grid">
-          <label class="span">商品<select name="code" required></select></label>
-          <label>生産数量<input name="produced" type="number" min="0" step="1" value="0" required></label>
-          <label>販売数量<input name="sold" type="number" min="0" step="1" value="0" required></label>
-          <label>平均販売単価（円）<input name="price" type="number" min="0" step="1" value="0" required></label>
-          <label>原材料費（円/個）<input name="material" type="number" min="0" step="1" value="0" required></label>
-          <label>資材・包装費（円/個）<input name="packaging" type="number" min="0" step="1" value="0" required></label>
-          <label>労務費（円/個）<input name="labor" type="number" min="0" step="1" value="0" required></label>
-          <label>製造経費（円/個）<input name="overhead" type="number" min="0" step="1" value="0" required></label>
-          <label>外注費（円/個）<input name="outsourcing" type="number" min="0" step="1" value="0" required></label>
-          <label>変動販売費（円/個）<input name="variable_sales" type="number" min="0" step="1" value="0" required></label>
+          <label class="span" title="登録済みの商品から入力対象を選びます。">商品 ⓘ<select name="code" required></select></label>
+          <label title="この月に作った個数です。">生産数量 ⓘ<input name="produced" type="number" min="0" step="1" value="0" required></label>
+          <label title="この月に売れた個数です。">販売数量 ⓘ<input name="sold" type="number" min="0" step="1" value="0" required></label>
+          <label title="値引き後の実績を含む、1個あたりの平均販売価格です。">平均販売単価（円） ⓘ<input name="price" type="number" min="0" step="1" value="0" required></label>
+          <label title="あん、もち米、砂糖など、商品1個を作る材料の費用です。">原材料費（円/個） ⓘ<input name="material" type="number" min="0" step="1" value="0" required></label>
+          <label title="箱、袋、包装紙など、商品1個あたりの費用です。">資材・包装費（円/個） ⓘ<input name="packaging" type="number" min="0" step="1" value="0" required></label>
+          <label title="製造作業の費用を商品1個あたりに割り当てます。">労務費（円/個） ⓘ<input name="labor" type="number" min="0" step="1" value="0" required></label>
+          <label title="光熱費など製造費用を商品1個あたりに割り当てます。">製造経費（円/個） ⓘ<input name="overhead" type="number" min="0" step="1" value="0" required></label>
+          <label title="製造工程を外部に依頼した場合の1個あたり費用です。">外注費（円/個） ⓘ<input name="outsourcing" type="number" min="0" step="1" value="0" required></label>
+          <label title="配達料や販売手数料など、販売数に応じて増える費用です。">変動販売費（円/個） ⓘ<input name="variable_sales" type="number" min="0" step="1" value="0" required></label>
           <div class="actions"><button class="primary" type="submit">月次実績を保存</button></div>
         </form></article>
         <article class="panel"><h2>登録済み実績</h2><div class="table-scroll"><table><thead><tr><th>商品</th><th class="num">生産</th><th class="num">販売</th><th class="num">販売単価</th><th class="num">製造単価</th><th>操作</th></tr></thead><tbody id="monthly-rows"></tbody></table></div></article>
       </section>
-      <section class="view" id="expenses" hidden><article class="panel"><h2>期間固定費・金融費用</h2><p class="note">対象月の販売費・管理費（固定費分）と支払金利を登録します。商品単価に含めた費用は二重計上しないでください。</p>
+      <section class="view" id="expenses" hidden><article class="panel"><h2 title="販売数に応じて変わる費用を除き、毎月かかる経費を登録します。">月次経費 ⓘ</h2><p class="note">対象月の販売費・管理費（固定費分）と支払金利を登録します。商品単価に含めた費用は二重計上しないでください。</p>
         <form id="expense-form" class="form-grid">
-          <label>固定販売管理費（円）<input name="fixed_sga" type="number" min="0" step="1" value="0" required></label>
-          <label>金融費用・支払金利（円）<input name="interest" type="number" min="0" step="1" value="0" required></label>
+          <label title="家賃や固定給など毎月かかる費用です。単価に含めた費用は重ねて入力しません。">固定販売管理費（円） ⓘ<input name="fixed_sga" type="number" min="0" step="1" value="0" required></label>
+          <label title="借入金などに対してその月に支払う利息です。">金融費用・支払金利（円） ⓘ<input name="interest" type="number" min="0" step="1" value="0" required></label>
           <div class="actions"><button class="primary" type="submit">経費を保存</button></div>
         </form></article></section>
-      <section class="view" id="inventory" hidden><article class="panel"><h2>月次在庫数量</h2><p class="note">月初在庫＋当月生産－当月販売。金額評価は未実装です。</p>
+      <section class="view" id="inventory" hidden><article class="panel"><h2>月次在庫数量</h2><p class="note">月初の個数＋その月に作った個数－売れた個数で計算します。金額や賞味期限別の管理は行いません。</p>
         <div class="table-scroll"><table><thead><tr><th>商品コード</th><th>商品</th><th class="num">月初在庫</th><th class="num">月末在庫</th></tr></thead><tbody id="inventory-rows"></tbody></table></div></article></section>
       <footer>GenkaFlow · 製造業向け統合経営管理システム</footer>
     </main>
