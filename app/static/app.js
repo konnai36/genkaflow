@@ -61,7 +61,7 @@ async function refresh(){
   const token=++generation, p=month.value;
   if(!p){notice("対象年月を選択してください",true);return}
   try{
-    const [ps,rs,r,e,history]=await Promise.all([api("products"),api("monthly?period="+p),api("report?period="+p),api("expenses?period="+p),api("trend?period="+p+"&months="+($("trend-range")?.value==="24"?24:12))]);
+    const [ps,rs,r,e,history]=await Promise.all([api("products"),api("monthly?period="+p),api("report?period="+p),api("expenses?period="+p),api("trend?period="+p+"&months="+(["24","annual"].includes($("trend-range")?.value)?24:12))]);
     if(token!==generation)return;
     products=ps;records=rs;report=r;renderProducts();renderReport();renderMonthly();
     populateMonth($("monthly-form").elements.code.value);
