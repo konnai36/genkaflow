@@ -4,10 +4,11 @@ from contextvars import ContextVar
 from pathlib import Path
 import re
 
-tenant = ContextVar("tenant", default="DEFAULT")
 import os
 import sqlite3
 from contextlib import contextmanager
+
+tenant = ContextVar("tenant", default="DEFAULT")
 
 SCHEMA = [
     """CREATE TABLE IF NOT EXISTS products (
@@ -140,6 +141,7 @@ def initialize():
             "003_history",
             "004_plans",
             "005_decisions",
+            "006_segments",
         ):
             db.execute(
                 "INSERT INTO schema_migrations(version) VALUES (?) ON CONFLICT(version) DO NOTHING",

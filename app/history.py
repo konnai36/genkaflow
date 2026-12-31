@@ -1,9 +1,9 @@
 import json
-from fastapi import APIRouter, Request, HTTPException
+from fastapi import APIRouter, Request, HTTPException, Body
 from pydantic import BaseModel, Field
 from typing import Literal
 from .db import connect, tenant
-from .calculations import history, period_sequence, fiscal
+from .calculations import history, period_sequence, factors
 from .directory import admin
 
 router = APIRouter(prefix="/api")
@@ -104,7 +104,9 @@ def policy(a: Policy, request: Request):
 
 
 @router.post("/verify")
-def verify(period: str, request: Request, reason: str = ""):
+def verify(
+    period: str, request: Request, reason: str = Body("", embed=True, max_length=600)
+):
     if request.state.role not in ("admin", "reviewer"):
         raise HTTPException(403, "検証権限が必要です")
     with connect() as db:
@@ -153,6 +155,12 @@ def report():
         )
         return dict(
             **result,
+            correspondence=db.all("SELECT * FROM correspondence"),
+            drivers=factors(
+                db.all("""SELECT m.*,a.name,CASE WHEN c.previous IS NULL THEN a.segment ELSE c.current_code END AS mapped
+            FROM monthly m LEFT JOIN attribution a ON a.code=m.code AND a.period=m.period
+            LEFT JOIN correspondence c ON a.segment=c.previous ORDER BY m.period,m.code""")
+            ),
             policy=policy,
             journal=db.all("SELECT * FROM journal ORDER BY seq DESC"),
         )
@@ -180,3 +188,35 @@ def allocate(a: Allocation):
             return allocation(rows, e["fixed_sga"], a.direct, a.basis)
         except ValueError as error:
             raise HTTPException(422, str(error))
+
+
+def capture(db, period, code):
+    db.execute(
+        """INSERT INTO attribution(period,code,segment,name)
+        SELECT ?,p.code,s.code,s.name FROM products p LEFT JOIN assignments a ON p.code=a.product
+        LEFT JOIN segments s ON a.segment=s.code AND s.active
+        AND (s.starts IS NULL OR substr(s.starts,1,7)<=?)
+        AND (s.ends IS NULL OR substr(s.ends,1,7)>=?)
+        WHERE p.code=? ON CONFLICT(period,code) DO NOTHING""",
+        (period, period, period, code),
+    )
+
+
+@router.put("/correspondence/{previous}")
+def remap(previous: str, request: Request, target: str = ""):
+    admin(request)
+    with connect() as db:
+        lock(db)
+        if not db.one("SELECT code FROM segments WHERE code=?", (previous,)) or (
+            target
+            and not db.one(
+                "SELECT code FROM segments WHERE code=? AND active", (target,)
+            )
+        ):
+            raise HTTPException(422, "事業コードを確認してください")
+        db.execute(
+            "INSERT INTO correspondence VALUES(?,?) ON CONFLICT(previous) DO UPDATE SET current_code=excluded.current_code",
+            (previous, target or None),
+        )
+        log(db, request, "", "再編対応", dict(previous=previous, target=target))
+    return {"ok": True}

@@ -36,8 +36,10 @@ class Plans(unittest.TestCase):
         self.assertTrue(r["標準"]["short"] and r["標準"]["over"])
         self.assertEqual(r["標準"]["payback"], 4)
         self.assertEqual(r["見送り"]["years"][0]["cash"], 200)
-        research_only=c.post("/api/plans",json=dict(a,capital=0,research=100)).json()
-        self.assertEqual(research_only["標準"]["payback"],3)
+        research_only = c.post(
+            "/api/plans", json=dict(a, capital=0, research=100)
+        ).json()
+        self.assertEqual(research_only["標準"]["payback"], 3)
         self.assertEqual(c.get("/api/plans").json()[1]["projection"], r)
 
     def test_decisions(self):
