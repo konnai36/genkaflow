@@ -411,7 +411,7 @@ def forecast(a):
                 invest
                 and payback is None
                 and difference >= 0
-                and (initial or research)
+                and (initial or a.research)
                 and y >= a.duration
             ):
                 payback = y
