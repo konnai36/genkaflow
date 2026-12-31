@@ -83,6 +83,7 @@ async function decisionsView() {
       action: "方針",
     },
     portfolio,
+    { localize: ["action"] },
   );
   find("editor").hidden =
     !plans.length || !["editor", "admin"].includes(user.role);
@@ -124,7 +125,7 @@ async function decisionsView() {
       { label: "次回見直し", value: a.next_review },
       {
         label: "提案・採否",
-        value: (a.suggestion?.text || "なし") + " ／ " + a.adoption,
+        value: (a.suggestion?.text || GenkaLanguage.text("なし")) + " ／ " + GenkaLanguage.text(a.adoption),
       },
     );
     table(
@@ -139,9 +140,10 @@ async function decisionsView() {
         " " +
         p.inputs.name +
         " ／ " +
-        a.action,
+        GenkaLanguage.text(a.action),
       { label: "判断記録", value: "内容" },
       rows,
+      { localize: ["label"], dataTitle: true },
     );
   }
 }

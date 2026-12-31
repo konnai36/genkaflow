@@ -27,7 +27,7 @@
   }
   function emptyChart(id,message){
     const g=canvas(id);if(!g)return;
-    g.ctx.fillStyle=colors.text;g.ctx.textAlign="center";g.ctx.fillText(message,g.w/2,g.h/2);
+    g.ctx.fillStyle=colors.text;g.ctx.textAlign="center";g.ctx.fillText(GenkaLanguage.text(message),g.w/2,g.h/2);
   }
   function stepSize(v){
     if(v<=0)return 1;
@@ -44,7 +44,7 @@
     const step=stepSize((hi-lo)/4);
     lo=Math.floor(lo/step)*step;hi=Math.ceil(hi/step)*step;
     if(hi<=lo)hi=lo+step;
-    const axisFormat=x=>new Intl.NumberFormat("ja-JP",{maximumFractionDigits:3}).format(x);
+    const axisFormat=x=>new Intl.NumberFormat(GenkaLanguage.current,{maximumFractionDigits:3}).format(x);
     const digits=Math.max(ctx.measureText(axisFormat(lo)).width,ctx.measureText(axisFormat(hi)).width);
     const left=Math.max(40,digits+10),right=9,top=10,bottom=h-24,plot=Math.max(1,w-left-right);
     const y=n=>top+(hi-n)/(hi-lo)*(bottom-top);
@@ -119,7 +119,7 @@
     const ordered=[...current.rows].sort((a,b)=>b.contribution-a.contribution);
     const neg=ordered.filter(r=>r.contribution<0);
     el("ranking-summary").innerHTML=ordered.length?
-      '<div class="rank-tag">貢献利益 最大 <strong>'+esc(ordered[0].name)+'</strong> ／ '+esc(yen(ordered[0].contribution))+'</div>'+
+      '<div class="rank-tag">貢献利益 最大 <strong translate="no">'+esc(ordered[0].name)+'</strong> ／ '+esc(yen(ordered[0].contribution))+'</div>'+
       '<div class="rank-tag">貢献利益赤字 <strong class="'+(neg.length?"negative":"positive")+'">'+neg.length+'商品</strong> ／ 登録 '+ordered.length+'商品</div>':
       '<div class="rank-tag">生産・販売実績の登録後に表示します。</div>';
   }
@@ -141,7 +141,7 @@
     el("report-cost-summary").innerHTML=sumLine("売上高",yen(now.sales))+sumLine("販売分製造原価",yen(now.cost))+sumLine("変動販売費",yen(now.variable_sales_total))+sumLine("貢献利益",yen(now.contribution))+sumLine("固定費",yen(now.fixed_sga))+sumLine("営業損益分岐点",yen(be),"bold");
     const fields=[["売上高","sales"],["販売数量（個）","sold"],["貢献利益","contribution"],["固定販売管理費","fixed_sga"],["営業利益試算","operating_profit"],["支払金利","interest"],["税引前利益試算","pretax_estimate"]];
     el("report-comparison").innerHTML=fields.map(([label,k])=>'<tr><td>'+esc(label)+'</td>'+boxCell(basis(prev[k]))+boxCell(basis(now[k]))+boxCell(signed(lastDiff(now[k],prev[k])))+'</tr>').join("");
-    function itemTable(rows,n=5){return rows.map(r=>'<tr><td title="'+esc(r.name)+'">'+esc(r.name)+'</td>'+boxCell(fmt(r.sales))+boxCell(fmt(r.contribution),sign(r.contribution))+boxCell(pct(r.contribution_rate))+boxCell(current.expense_entered?fmt(r.allocated_profit):"—",sign(r.allocated_profit))+'</tr>').join("")||rowEmpty(n,"商品実績なし")}
+    function itemTable(rows,n=5){return rows.map(r=>'<tr><td translate="no" title="'+esc(r.name)+'">'+esc(r.name)+'</td>'+boxCell(fmt(r.sales))+boxCell(fmt(r.contribution),sign(r.contribution))+boxCell(pct(r.contribution_rate))+boxCell(current.expense_entered?fmt(r.allocated_profit):"—",sign(r.allocated_profit))+'</tr>').join("")||rowEmpty(n,"商品実績なし")}
     el("report-items").innerHTML=itemTable(rankRows(current.rows,3,2));
     el("report-all-items").innerHTML=itemTable([...current.rows].sort((a,b)=>b.contribution-a.contribution));
     const costRows=costDefs.map(([name,key])=>({name,value:current.rows.reduce((a,r)=>a+r.sold*r[key],0)}));
@@ -174,7 +174,7 @@
     ].join("");
     const defs=[["売上高","sales"],["販売数量（個）","sold"],["販売分製造原価","cost"],["変動販売費","variable_sales_total"],["貢献利益","contribution"],["固定販売管理費","fixed_sga"],["営業利益","operating_profit"],["支払金利","interest"],["税引前利益","pretax_estimate"],["営業損益分岐点","break_even"]];
     el("sim-comparison").innerHTML=ok?defs.map(([label,k])=>'<tr><td>'+esc(label)+'</td>'+boxCell(basis(b[k]))+boxCell(basis(t[k]))+boxCell(signed(d[k]))+'</tr>').join(""):rowEmpty(4,"基準月の実績と月次経費を入力してください");
-    el("sim-items").innerHTML=ok?res.rows.map(r=>'<tr><td>'+esc(r.name)+'</td>'+boxCell(fmt(r.sold))+boxCell(fmt(r.contribution),sign(r.contribution))+boxCell(signed(r.contribution_delta),sign(r.contribution_delta))+boxCell(fmt(r.supply_shortfall),r.supply_shortfall?"negative":"")+'</tr>').join(""):rowEmpty(5,"試算結果なし");
+    el("sim-items").innerHTML=ok?res.rows.map(r=>'<tr><td translate="no">'+esc(r.name)+'</td>'+boxCell(fmt(r.sold))+boxCell(fmt(r.contribution),sign(r.contribution))+boxCell(signed(r.contribution_delta),sign(r.contribution_delta))+boxCell(fmt(r.supply_shortfall),r.supply_shortfall?"negative":"")+'</tr>').join(""):rowEmpty(5,"試算結果なし");
     const short=ok?res.rows.filter(r=>r.supply_shortfall>0):[];
     el("sim-warnings").innerHTML=short.length?'<div class="sim-warn">供給不足：'+short.length+'商品・合計'+fmt(short.reduce((a,r)=>a+r.supply_shortfall,0))+'個。追加生産・在庫手配の検討が必要です。</div>':"";
     if(ok)barChart("sim-chart",["売上","貢献利益","税引前利益"],[{vals:[b.sales,b.contribution,b.pretax_estimate],color:colors.gray},{vals:[t.sales,t.contribution,t.pretax_estimate],color:colors.blue}],{wide:true});
@@ -224,7 +224,7 @@
     update(r,history){
       const changed=current?.period!==r.period;current=r;hist=history;
       const code=el("sim-code"),selected=code.value;
-      code.innerHTML='<option value="">全商品</option>'+r.rows.map(x=>'<option value="'+esc(x.code)+'">'+esc(x.name)+'</option>').join("");
+      code.innerHTML='<option value="">全商品</option>'+r.rows.map(x=>'<option translate="no" value="'+esc(x.code)+'">'+esc(x.name)+'</option>').join("");
       if(!changed&&r.rows.some(x=>x.code===selected))code.value=selected;
       if(changed){controls.forEach(([k])=>setControl(k,0));scenario=null;++requestCounter}
       drawActive();if(active==="simulation")scheduleSimulation();

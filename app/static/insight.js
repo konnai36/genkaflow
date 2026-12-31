@@ -34,9 +34,9 @@ function element(parent, tag, text) {
         : text;
   return node;
 }
-function table(title, columns, rows) {
+function table(title, columns, rows, { localize = [], dataTitle = false } = {}) {
   const box = element(results, "article", "");
-  element(box, "h2", title);
+  element(box, "h2", title).translate = !dataTitle;
   const button = element(box, "button", "A4概要を印刷");
   button.onclick = () => {
     box.classList.add("printing");
@@ -51,8 +51,10 @@ function table(title, columns, rows) {
   const tbody = t.createTBody();
   for (const item of rows) {
     const tr = tbody.insertRow();
-    for (const key of Object.keys(columns))
-      element(element(tr, "td", ""), "span", item[key]);
+    for (const key of Object.keys(columns)) {
+      const cell = element(element(tr, "td", ""), "span", item[key]);
+      cell.translate = localize.includes(key);
+    }
   }
   if (!rows.length) element(box, "p", "データがありません");
   return box;

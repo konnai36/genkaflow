@@ -97,8 +97,11 @@ async function historyView() {
       const row = element(panel, "form", s.code + " " + s.name),
         select = element(row, "select", "");
       select.add(new Option("比較不可", ""));
-      for (const target of d.segments.filter((t) => t.active))
-        select.add(new Option(target.name, target.code));
+      for (const target of d.segments.filter((t) => t.active)) {
+        const option = new Option(target.name, target.code);
+        option.translate = false;
+        select.add(option);
+      }
       const old = h.correspondence.find((c) => c.previous === s.code);
       select.value = old ? old.current_code || "" : s.code;
       element(row, "button", "対応を保存");
@@ -132,7 +135,7 @@ async function historyView() {
       cost: "変動費影響",
       margin: "限界利益差",
     },
-    drivers,
+    drivers.map(r => ({...r, mapped: r.mapped === "比較不可" ? GenkaLanguage.text("比較不可") : r.mapped})),
   );
   const grouped = new Map();
   for (const r of drivers.filter((r) => r.mapped !== "比較不可")) {

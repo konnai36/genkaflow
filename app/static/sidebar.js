@@ -37,22 +37,48 @@
   const shell = document.createElement("div");
   shell.className = "shell";
   main.before(shell);
-  shell.innerHTML = `<button id="menu-open" aria-expanded="false" aria-controls="rail" aria-label="メニューを開く">☰ <span>メニュー</span></button>
+  shell.innerHTML = `<button id="menu-toggle" type="button" aria-expanded="false" aria-controls="rail" aria-label="メニューを開く">▶</button>
  <aside id="rail">
- <button id="menu-close" aria-controls="rail">メニューを閉じる ×</button>
  <a class="brand"><span class="mark">G</span><span>GenkaFlow<small>原価・経営管理</small></span></a>
  <label class="tenant">対象会社<select id="company-choice" disabled><option>読込中…</option></select></label>
  <nav aria-label="メインメニュー"></nav>
  <div class="rail-account">
    <span class="rail-avatar" aria-hidden="true"></span>
-   <span class="rail-login"></span>
-   <a class="rail-settings" aria-label="設定" title="会社・事業・ユーザーの設定">⚙</a>
- </div></aside>`;
+   <span class="rail-login" translate="no"></span>
+   <button class="rail-settings" type="button" aria-label="設定" aria-haspopup="dialog" title="ユーザー設定">⚙</button>
+ </div></aside>
+ <dialog id="user-settings" aria-labelledby="user-settings-title">
+   <h2 id="user-settings-title">ユーザー設定</h2>
+   <p>ログイン名 <strong id="settings-login" translate="no"></strong></p>
+   <form id="settings-form">
+     <label>表示言語
+       <select name="language" autofocus>
+         <option value="ja" lang="ja" translate="no">日本語</option>
+         <option value="en" lang="en" translate="no">English</option>
+       </select>
+     </label>
+     <div class="actions">
+       <button class="primary" type="submit">保存</button>
+       <button class="secondary" type="submit" formmethod="dialog">閉じる</button>
+     </div>
+   </form>
+ </dialog>
+ <button id="shortcut-help-open" type="button" aria-haspopup="dialog" aria-keyshortcuts="?" title="操作ガイド（?）">? <span>操作ガイド</span></button>
+ <dialog id="shortcut-help" aria-labelledby="shortcut-help-title">
+   <h2 id="shortcut-help-title">操作ガイド</h2>
+   <dl>
+     <dt><kbd>←</kbd> <kbd>→</kbd> / 対象年月を横スワイプ</dt><dd>対象年月の前月・翌月へ移動</dd>
+     <dt><kbd>M</kbd></dt><dd>左メニューへ移動</dd>
+     <dt><kbd>↑</kbd> <kbd>↓</kbd> / <kbd>Home</kbd> <kbd>End</kbd></dt><dd>メニュー内を移動、先頭・末尾へ移動</dd>
+     <dt><kbd>Enter</kbd> / <kbd>Tab</kbd></dt><dd>選択した項目を開く / 次の操作へ移動</dd>
+     <dt><kbd>?</kbd> / <kbd>Esc</kbd></dt><dd>操作ガイドを開く / ガイドやスマートフォンのメニューを閉じる</dd>
+   </dl>
+   <form method="dialog"><button class="secondary" type="submit" autofocus>閉じる</button></form>
+ </dialog>`;
   shell.append(main);
   const nav = shell.querySelector("nav"),
     rail = nav.parentElement;
-  const open = document.getElementById("menu-open"),
-    close = document.getElementById("menu-close");
+  const toggle = shell.querySelector("#menu-toggle");
   const mobile = matchMedia("(max-width: 760px)");
   const storageKey = "genkaflow.menuCollapsed";
   let collapsed = false;
@@ -67,7 +93,12 @@
     const hidden = mobile.matches ? !overlay : collapsed;
     shell.classList.toggle("menu-collapsed", !mobile.matches && collapsed);
     rail.classList.toggle("expanded", overlay);
-    open.setAttribute("aria-expanded", String(!hidden));
+    shell.classList.toggle("menu-overlay", overlay);
+    toggle.setAttribute("aria-expanded", String(!hidden));
+    const label = hidden ? "メニューを開く" : "メニューを折りたたむ";
+    toggle.setAttribute("aria-label", label);
+    toggle.title = label;
+    toggle.textContent = hidden ? "▶" : "◀";
     main.inert = overlay;
   }
 
@@ -81,33 +112,82 @@
     updateMenu();
   }
 
-  open.onclick = () => {
-    if (mobile.matches) updateMenu(true);
-    else setCollapsed(false);
-    close.focus();
-  };
-  close.onclick = () => {
-    if (mobile.matches) updateMenu();
-    else setCollapsed(true);
-    open.focus();
+  toggle.onclick = () => {
+    if (mobile.matches) updateMenu(!main.inert);
+    else setCollapsed(!collapsed);
   };
   mobile.addEventListener("change", () => {
     const focusInRail = rail.contains(document.activeElement);
-    const focusOnOpen = document.activeElement === open;
     updateMenu();
-    if (focusInRail && mobile.matches) open.focus();
-    else if (focusOnOpen && !mobile.matches && !collapsed) close.focus();
+    if (focusInRail && (mobile.matches || collapsed)) toggle.focus();
   });
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && main.inert) close.click();
+  const settingsDialog = shell.querySelector("#user-settings");
+  const languageForm = shell.querySelector("#settings-form");
+  rail.querySelector(".rail-settings").onclick = () => {
+    languageForm.elements.language.value = GenkaLanguage.current;
+    settingsDialog.showModal();
+  };
+  languageForm.addEventListener("submit", (event) => {
+    if (event.submitter?.formMethod === "dialog") return;
+    event.preventDefault();
+    if (languageForm.elements.language.value === GenkaLanguage.current) settingsDialog.close();
+    else GenkaLanguage.save(languageForm.elements.language.value);
+  });
+  const helpButton = shell.querySelector("#shortcut-help-open");
+  const help = shell.querySelector("#shortcut-help");
+  function showHelp() {
+    if (!help.open) help.showModal();
+  }
+  helpButton.onclick = showHelp;
+
+  function menuItems() {
+    return [...nav.querySelectorAll("summary, details[open] > a")];
+  }
+  nav.addEventListener("keydown", (event) => {
+    const items = menuItems();
+    const index = items.indexOf(event.target);
+    if (index === -1 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const target = {
+      ArrowUp: items[Math.max(index - 1, 0)],
+      ArrowDown: items[Math.min(index + 1, items.length - 1)],
+      Home: items[0],
+      End: items.at(-1),
+    }[event.key];
+    if (!target) return;
+    event.preventDefault();
+    target.focus();
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (help.open || settingsDialog.open || event.defaultPrevented || event.isComposing) return;
+    if (event.key === "Escape" && main.inert) {
+      updateMenu();
+      toggle.focus();
+      return;
+    }
+    const target = event.target;
+    if (!(target instanceof HTMLElement) || event.altKey || event.ctrlKey || event.metaKey ||
+        target.matches("input, textarea, select") || target.isContentEditable) return;
+    if (event.key === "?") {
+      event.preventDefault();
+      showHelp();
+    } else if (event.key.toLowerCase() === "m" && !event.repeat && !event.shiftKey) {
+      event.preventDefault();
+      if (mobile.matches && !main.inert) updateMenu(true);
+      else if (!mobile.matches && collapsed) setCollapsed(false);
+      (nav.querySelector('[aria-current="page"]') || menuItems()[0])?.focus();
+    } else if (!event.shiftKey && ["ArrowLeft", "ArrowRight"].includes(event.key)) {
+      const month = main.querySelector("#period");
+      if (!month || nav.contains(target) || target.closest("form, .table-scroll")) return;
+      event.preventDefault();
+      month.dispatchEvent(new CustomEvent("genka:move-month", {detail: event.key === "ArrowLeft" ? -1 : 1}));
+    }
   });
   updateMenu();
   const company = new URLSearchParams(location.search).get("company");
   const query = company ? "?company=" + encodeURIComponent(company) : "";
   const home = "/" + query;
   rail.querySelector(".brand").href = home;
-  const settings = rail.querySelector(".rail-settings");
-  settings.href = "/static/directory.html" + query;
   const pages = ["history", "plans", "decisions", "directory"];
   const page = pages.find(
     (k) => location.pathname === "/static/" + k + ".html",
@@ -127,7 +207,10 @@
         ? "/static/" + key + ".html" + query
         : home + "#view=" + key;
       a.onclick = () => {
-        if (mobile.matches) close.click();
+        if (mobile.matches) {
+          updateMenu();
+          toggle.focus();
+        }
       };
       group.append(a);
       links.set(key, a);
@@ -168,11 +251,15 @@
     .then((d) => {
       const login = rail.querySelector(".rail-login");
       login.textContent = d.login;
+      shell.querySelector("#settings-login").textContent = d.login;
       login.title = d.login;
       rail.querySelector(".rail-avatar").textContent = Array.from(d.login)[0].toUpperCase();
       choice.replaceChildren();
-      for (const c of d.companies.filter((c) => c.active))
-        choice.add(new Option(c.name, c.code));
+      for (const c of d.companies.filter((c) => c.active)) {
+        const option = new Option(c.name, c.code);
+        option.translate = false;
+        choice.add(option);
+      }
       choice.value = d.current;
       choice.disabled = choice.options.length < 2;
       choice.onchange = () => {

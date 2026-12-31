@@ -54,8 +54,11 @@ async function load() {
         const wrap = add(form, "label", label);
         const field = add(wrap, typeof type === "object" ? "select" : "input");
         if (field.tagName === "SELECT") {
-          for (const [value, text] of Object.entries(type))
-            field.add(new Option(text, value));
+          for (const [value, text] of Object.entries(type)) {
+            const option = new Option(text, value);
+            if (key === "company") option.translate = false;
+            field.add(option);
+          }
         } else field.type = type || "text";
         field.name = key;
         if (type === "checkbox") field.checked = row ? !!row[key] : true;
@@ -117,11 +120,15 @@ async function load() {
     if (products.length && d.segments.some((s) => s.active)) {
       add(root, "h2", "商品と事業の対応");
       for (const p of products) {
-        const form = add(root, "form", p.name);
+        const form = add(root, "form");
+        add(form, "span", p.name).translate = false;
         const select = add(form, "select");
         select.add(new Option("事業を選択", ""));
-        for (const s of d.segments)
-          select.add(new Option(s.name + (s.active ? "" : "（無効）"), s.code));
+        for (const s of d.segments) {
+          const option = new Option(s.name + (s.active ? "" : GenkaLanguage.text("（無効）")), s.code);
+          option.translate = false;
+          select.add(option);
+        }
         select.value =
           d.assignments.find((a) => a.product === p.code)?.segment || "";
         select.required = true;

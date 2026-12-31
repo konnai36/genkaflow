@@ -4,6 +4,7 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <title>GenkaFlow | 原価・経営管理</title>
   <link rel="stylesheet" href="/static/style.css">
+  <script defer src="/static/language.js"></script>
   <script defer src="/static/sidebar.js"></script>
   <script src="/static/app.js" defer></script>
   <script src="/static/records.js" defer></script>
@@ -12,7 +13,15 @@
 <body>
     <main>
       <header><div><p class="eyebrow">経営管理</p><h1 id="page-title">ダッシュボード</h1><p class="note">項目名にマウスを重ねるか、キーボードでフォーカスすると説明が表示されます。</p></div>
-        <div class="period-control"><label for="period" title="表示する月を選びます。前後の月の入力や分析にも使います。">対象年月 ⓘ</label><input type="month" id="period" value="2026-12"></div>
+        <div class="period-control">
+          <label for="period">対象年月</label>
+          <div class="period-buttons">
+            <button class="secondary" id="period-prev" type="button" aria-label="前月" title="前月（←）">◀</button>
+            <input type="month" id="period" min="1000-01" max="2999-12" value="2026-12">
+            <button class="secondary" id="period-next" type="button" aria-label="翌月" title="翌月（→）">▶</button>
+            <button class="secondary" id="period-today" type="button">今月</button>
+          </div>
+        </div>
       </header>
       <div id="notice" role="status" aria-live="polite" hidden></div>
       <section class="view" id="dashboard">
