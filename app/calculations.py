@@ -371,3 +371,66 @@ def allocation(rows, fixed, direct, basis):
         )
         allocated = target
     return list(totals.values())
+
+
+def forecast(a):
+    scenarios = {}
+    for label, uplift in [
+        ("見送り", None),
+        ("悲観", a.low),
+        ("標準", a.base),
+        ("楽観", a.high),
+    ]:
+        invest = uplift is not None
+        initial = a.capital if invest else 0
+        cash = a.cash - initial
+        minimum = cash
+        payback = None
+        years = []
+        quantity = a.quantity
+        for y in range(1, a.years + 1):
+            if y > 1:
+                quantity = change(quantity, a.growth)
+            volume = change(quantity, uplift) if invest and y >= a.launch else quantity
+            sales = volume * a.price
+            research = a.research if invest and y <= a.duration else 0
+            profit = (
+                sales
+                - volume * a.material
+                - a.payroll
+                - a.maintenance
+                - a.other
+                - research
+            )
+            cash += profit - a.repayment
+            minimum = min(minimum, cash)
+            difference = (
+                cash - scenarios["見送り"]["years"][y - 1]["cash"] if invest else 0
+            )
+            if (
+                invest
+                and payback is None
+                and difference >= 0
+                and (initial or research)
+                and y >= a.duration
+            ):
+                payback = y
+            years.append(
+                dict(
+                    year=a.start + y - 1,
+                    sales=sales,
+                    profit=profit,
+                    cash=cash,
+                    short=cash < a.reserve,
+                    difference=difference,
+                )
+            )
+        scenarios[label] = dict(
+            years=years,
+            payback=payback,
+            minimum=minimum,
+            short=minimum < a.reserve,
+            over=initial + (a.research * a.duration if invest else 0) > a.budget,
+            available=max(0, min(a.budget - (a.research*a.duration if invest else 0), minimum + initial - a.reserve)),
+        )
+    return scenarios
