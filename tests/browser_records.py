@@ -69,6 +69,7 @@ with TemporaryDirectory() as data:
         expect(period).to_have_value("2025-12")
         tablet.get_by_role("button", name="今月").click()
         expect(period).to_have_value(current_month)
+        tablet.unroute_all(behavior="wait")
         tablet.close()
 
         page.goto(URL + "/#view=monthly")
@@ -129,3 +130,5 @@ with TemporaryDirectory() as data:
         page.goto(URL + "/static/decisions.html")
         option = page.get_by_role("option", name="Continue", exact=True)
         expect(option).to_have_attribute("value", "継続")
+        page.unroute_all(behavior="wait")
+        browser.close()

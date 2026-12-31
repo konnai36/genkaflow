@@ -109,3 +109,6 @@ with sync_playwright() as playwright:
     expect(blocked.locator("#rail")).to_be_hidden()
     blocked.locator("#menu-toggle").click()
     expect(blocked.locator("#rail")).to_be_visible()
+    blocked.unroute_all(behavior="wait")
+    page.unroute_all(behavior="wait")
+    browser.close()

@@ -272,3 +272,10 @@ input,select{background:#fff;color:var(--ink);border:1px solid #b7c6d9;border-ra
 @media print {
   #menu-toggle, #shortcut-help-open, #shortcut-help, #user-settings { display: none; }
 }
+
+@media screen and (pointer: coarse) {
+  #menu-toggle, .period-buttons button, .period-buttons input, .rail-settings {
+    min-height: 44px;
+  }
+  .period-buttons button { min-width: 44px; }
+}
