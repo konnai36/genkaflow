@@ -1,18 +1,70 @@
-<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>実績分析 | GenkaFlow</title><link rel="stylesheet" href="/static/style.css">
-<script defer src="/static/insight.js"></script><script defer src="/static/history.js"></script>
-<main id="masters"><a id="back" href="/">← ダッシュボード</a><h1>長期・四半期分析</h1><p id="status" role="status"></p>
-<details><summary>全社実績の入力・確定・訂正</summary>
-<form id="actuals"><label>期末月<input name="period" type="month" required></label>
-<select name="months"><option value="12">年次</option><option value="3">四半期</option><option value="1">月次</option></select>
-<select name="unit"><option value="1">円</option><option value="1000">千円</option><option value="10000">万円</option></select>
-<label>売上<input type="number" min="0" required name="sales"></label>
-<label>変動費<input type="number" min="0" required name="variable"></label>
-<label>固定費<input type="number" min="0" required name="fixed"></label>
-<label>出典<input required name="source"></label><button>登録・更新</button></form>
-<form id="verify"><label>期末月<input type="month" required name="period"></label><label>解除理由<input name="reason"></label><button>確定／理由を付けて解除</button></form>
-<form id="policy"><label>本人確認を許可<input type="checkbox" name="solo"></label><label>警告基準（売上増減・安全余裕率 %、限界利益率低下 pt）<input name="warning" type="number" min="1" required></label><button>会社設定を保存</button></form>
-</details>
-<p>実績（未確定を含む）・円 ／ 決算年表示。— は欠損または算出不能。収録月数が不足する期間は合算しません。</p>
-<details><summary>現行事業別の配賦試算（再編前とは比較不可）</summary><form id="allocate"><input type="month" name="period" required><select name="basis"><option value="sales">売上比</option><option value="sold">販売数量比</option></select><button>配賦試算</button></form></details>
-<div id="results"></div></main></html>
+<!doctype html>
+<html lang="ja">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  />
+  <title>実績分析 | GenkaFlow</title
+  ><link rel="stylesheet" href="/static/style.css" />
+  <script defer src="/static/insight.js"></script>
+  <script defer src="/static/history.js"></script>
+  <main id="masters">
+    <a id="back" href="/">← ダッシュボード</a>
+    <h1>長期・四半期分析</h1>
+    <p id="status" role="status"></p>
+    <details>
+      <summary>全社実績の入力・確定・訂正</summary>
+      <form id="actuals">
+        <label>期末月<input name="period" type="month" required /></label>
+        <select name="months">
+          <option value="12">年次</option>
+          <option value="3">四半期</option>
+          <option value="1">月次</option>
+        </select>
+        <select name="unit">
+          <option value="1">円</option>
+          <option value="1000">千円</option>
+          <option value="10000">万円</option>
+        </select>
+        <label>売上<input type="number" min="0" required name="sales" /></label>
+        <label
+          >変動費<input type="number" min="0" required name="variable"
+        /></label>
+        <label
+          >固定費<input type="number" min="0" required name="fixed"
+        /></label>
+        <label>出典<input required name="source" /></label
+        ><button>登録・更新</button>
+      </form>
+      <form id="verify">
+        <label>期末月<input type="month" required name="period" /></label
+        ><label>解除理由<input name="reason" /></label
+        ><button>確定／理由を付けて解除</button>
+      </form>
+      <form id="policy">
+        <label>本人確認を許可<input type="checkbox" name="solo" /></label
+        ><label
+          >警告基準（売上増減・安全余裕率 %、限界利益率低下 pt）<input
+            name="warning"
+            type="number"
+            min="1"
+            required /></label
+        ><button>会社設定を保存</button>
+      </form>
+    </details>
+    <p>
+      実績（未確定を含む）・円 ／ 決算年表示。—
+      は欠損または算出不能。収録月数が不足する期間は合算しません。
+    </p>
+    <details>
+      <summary>現行事業別の配賦試算（再編前とは比較不可）</summary>
+      <form id="allocate">
+        <input type="month" name="period" required /><select name="basis">
+          <option value="sales">売上比</option>
+          <option value="sold">販売数量比</option></select
+        ><button>配賦試算</button>
+      </form>
+    </details>
+    <div id="results"></div>
+  </main>
+</html>

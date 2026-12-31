@@ -4,10 +4,11 @@ from contextvars import ContextVar
 from pathlib import Path
 import re
 
-tenant = ContextVar("tenant", default="DEFAULT")
 import os
 import sqlite3
 from contextlib import contextmanager
+
+tenant = ContextVar("tenant", default="DEFAULT")
 
 SCHEMA = [
     """CREATE TABLE IF NOT EXISTS products (

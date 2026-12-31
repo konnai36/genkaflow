@@ -1,13 +1,55 @@
-<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>投資・撤退判断 | GenkaFlow</title><link rel="stylesheet" href="/static/style.css">
-<script defer src="/static/insight.js"></script><script defer src="/static/decisions.js"></script>
-<main id="masters"><a id="back" href="/">← ダッシュボード</a><h1>研究開発・投資・撤退判断</h1><p id="status"></p>
-<p>経営予測の標準ケースに基づく試算（円）。予測期間を揃えて比較してください。最終判断は経営者が行います。</p>
-<details open><summary>投資候補と全社予算</summary><label>全社投資予算（円）<input type="number" min="0" id="budget" value="0"></label><div id="candidates"></div><strong id="balance"></strong></details>
-<details open id="editor"><summary>判断・見直しを追記</summary>
-<form id="review"><label>保存済み予測<select name="plan" required></select></label>
-<label>次回見直し<input name="next_review" type="date" required></label>
-<label>方針<select name="action"><option>検討</option><option>継続</option><option>縮小</option><option>中断</option><option>撤退</option><option>転用</option></select></label>
-<p id="tip"></p><label>提案の採否<select name="adoption"><option>保留</option><option>採用</option><option>不採用</option></select></label>
-</form></details>
-<div id="results"></div></main></html>
+<!doctype html>
+<html lang="ja">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  />
+  <title>投資・撤退判断 | GenkaFlow</title
+  ><link rel="stylesheet" href="/static/style.css" />
+  <script defer src="/static/insight.js"></script>
+  <script defer src="/static/decisions.js"></script>
+  <main id="masters">
+    <a id="back" href="/">← ダッシュボード</a>
+    <h1>研究開発・投資・撤退判断</h1>
+    <p id="status"></p>
+    <p>
+      経営予測の標準ケースに基づく試算（円）。予測期間を揃えて比較してください。最終判断は経営者が行います。
+    </p>
+    <details open>
+      <summary>投資候補と全社予算</summary>
+      <label
+        >全社投資予算（円）<input type="number" min="0" id="budget" value="0"
+      /></label>
+      <div id="candidates"></div>
+      <strong id="balance"></strong>
+    </details>
+    <details open id="editor">
+      <summary>判断・見直しを追記</summary>
+      <form id="review">
+        <label>保存済み予測<select name="plan" required></select></label>
+        <label
+          >次回見直し<input name="next_review" type="date" required
+        /></label>
+        <label
+          >方針<select name="action">
+            <option>検討</option>
+            <option>継続</option>
+            <option>縮小</option>
+            <option>中断</option>
+            <option>撤退</option>
+            <option>転用</option>
+          </select></label
+        >
+        <p id="tip"></p>
+        <label
+          >提案の採否<select name="adoption">
+            <option>保留</option>
+            <option>採用</option>
+            <option>不採用</option>
+          </select></label
+        >
+      </form>
+    </details>
+    <div id="results"></div>
+  </main>
+</html>
