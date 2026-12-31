@@ -44,9 +44,9 @@ function renderReport(){
   $("profit-rows").innerHTML=report.rows.length?report.rows.map(r=>'<tr><td><strong>'+esc(r.name)+'</strong><span class="subtext">'+esc(r.code)+'</span></td><td class="num">'+fmt(r.sold)+'</td><td class="num">'+fmt(r.sales)+'</td><td class="num '+sign(r.contribution)+'">'+fmt(r.contribution)+'</td><td class="num">'+pct(r.contribution_rate)+'</td><td class="num '+sign(r.allocated_profit)+'">'+(report.expense_entered?fmt(r.allocated_profit):"—")+'</td><td class="num">'+fmt(r.closing_qty)+'</td></tr>').join(""):rowEmpty(7,"対象月の生産・販売実績がありません");
   $("export").href=scoped("/api/export?period="+encodeURIComponent(month.value));
 }
-function renderProducts(){
-  $("product-rows").innerHTML=products.map((p,i)=>'<tr><td>'+esc(p.code)+'</td><td>'+esc(p.name)+'</td><td class="num">'+fmt(p.opening_qty)+'</td><td><button class="secondary edit-product" data-index="'+i+'">編集</button></td></tr>').join("")||rowEmpty(4,"商品がありません");
-}
+const productGrid=GenkaGrid.master($("product-grid"),"products","商品",[
+ ["code","商品コード"],["name","商品名"],["opening_qty","初期在庫","number"]
+]);
 async function refresh(){
   const token=++generation, p=month.value;
   if(!p){notice("対象年月を選択してください",true);return}
@@ -55,17 +55,15 @@ async function refresh(){
     const historyMonths=range==="annual"?12+Number(p.slice(5)):range==="24"?24:12;
     const [ps,r,history]=await Promise.all([api("products"),api("report?period="+p),api("trend?period="+p+"&months="+historyMonths)]);
     if(token!==generation)return;
-    products=ps;report=r;renderProducts();renderReport();
+    products=ps;report=r;productGrid.then(grid=>grid(ps));renderReport();
     window.GenkaRecords?.update(view, products, report);
     if(window.GenkaAnalytics)window.GenkaAnalytics.update(r,history);
   }catch(e){if(token===generation)notice(e.message,true)}
 }
 month.addEventListener("change",refresh);
 $("trend-range").addEventListener("change",refresh);
-$("product-rows").addEventListener("click",e=>{if(e.target.matches(".edit-product")){const p=products[Number(e.target.dataset.index)],f=$("product-form");for(const key of Object.keys(p))f.elements[key].value=p[key];f.scrollIntoView({behavior:"smooth"})}});
 function formData(f){const data=Object.fromEntries(new FormData(f));for(const el of f.elements)if(el.type==="number")data[el.name]=Number(el.value);return data}
 function submit(id,handler){
   $(id).addEventListener("submit",async e=>{e.preventDefault();const f=e.currentTarget,b=f.querySelector('button[type="submit"]');b.disabled=true;try{await handler(formData(f));notice("保存しました");await refresh()}catch(x){notice(x.message,true)}finally{b.disabled=false}})
 }
-submit("product-form",p=>api("products/"+encodeURIComponent(p.code),"PUT",p));
 $("demo").addEventListener("click",async()=>{if(!confirm("架空のサンプル商品・実績・費用を登録しますか？"))return;try{await api("demo?period="+month.value,"POST");notice("架空サンプルを登録しました");await refresh()}catch(e){notice(e.message,true)}});

@@ -1,145 +1,119 @@
 "use strict";
-const root = document.querySelector("#masters"),
-  msg = document.querySelector("#status");
-async function request(path, data) {
-  const res = await fetch(
-    "/api/" + path + location.search,
-    data
-      ? {
-          method: "PUT",
-          headers: {
-            "Content-Type": "application/json",
-            "X-Genka-Request": "1",
-          },
-          body: JSON.stringify(data),
-        }
-      : {},
-  );
-  if (!res.ok) {
-    const error = await res.json().catch(() => ({}));
-    throw Error(
-      typeof error.detail === "string"
-        ? error.detail
-        : "入力内容と権限を確認してください (" + res.status + ")",
-    );
-  }
-  return res.json();
-}
-function add(parent, tag, text = "") {
-  const x = document.createElement(tag);
-  x.textContent = text;
-  parent.append(x);
-  return x;
-}
-function showError(e) {
-  msg.textContent = e.message;
-  msg.scrollIntoView();
-}
-async function load() {
+(async () => {
   const d = await window.companyDirectory;
-  const roles = {
-    admin: "全社管理者",
-    editor: "入力者",
-    viewer: "閲覧者",
-    reviewer: "検証者",
-  };
-  msg.textContent =
-    d.companies.find((c) => c.code === d.current).name + " ／ " + roles[d.role];
-  function panel(title, path, rows, fields) {
-    const section = add(root, "section");
-    add(section, "h2", title);
-    for (const row of [...rows, null]) {
-      const form = add(section, "form");
-      for (const [key, label, type] of fields) {
-        const wrap = add(form, "label", label);
-        const field = add(wrap, typeof type === "object" ? "select" : "input");
-        if (field.tagName === "SELECT") {
-          for (const [value, text] of Object.entries(type))
-            field.add(new Option(text, value));
-        } else field.type = type || "text";
-        field.name = key;
-        if (type === "checkbox") field.checked = row ? !!row[key] : true;
-        else if (row && row[key] != null) field.value = row[key];
-        field.readOnly = !!row && ["code", "login"].includes(key);
-        field.required = !["date", "checkbox", "password"].includes(type);
-        if (type === "password") field.autocomplete = "new-password";
+  const root = document.getElementById("masters");
+  const { master, add, button, request } = GenkaGrid;
+  const active = ["active", "有効", "checkbox"];
+  const common = [
+    ["code", "コード"],
+    ["name", "名称"],
+  ];
+  const company = d.companies.find((c) => c.code === d.current);
+  if (d.role === "admin") {
+    const bar = add(root, "div", "", "grid-tools brand-tools");
+    add(bar, "strong", company.name);
+    const color = add(add(bar, "label", "テーマ色"), "input");
+    color.type = "color";
+    color.value = d.brand.color;
+    const img = add(bar, "img");
+    img.alt = "ロゴ";
+    let logo = d.brand.logo;
+    function preview() {
+      img.hidden = !logo;
+      if (logo) img.src = logo;
+    }
+    preview();
+    const file = add(bar, "input");
+    file.type = "file";
+    file.accept = "image/png,image/jpeg";
+    file.hidden = true;
+    button(bar, "ロゴ選択", () => file.click());
+    file.onchange = () => {
+      const f = file.files[0];
+      file.value = "";
+      if (!f) return;
+      if (f.size > 1024 * 1024) {
+        alert("1MB以内のPNG・JPEGを指定してください");
+        return;
       }
-      add(form, "button", row ? "保存" : "新規登録");
-      form.onsubmit = async (event) => {
-        event.preventDefault();
-        const data = Object.fromEntries(new FormData(form));
-        data.active = form.elements.active.checked;
-        for (const key of Object.keys(data))
-          if (!data[key] && key !== "password" && key !== "active")
-            data[key] = null;
+      const reader = new FileReader();
+      reader.onload = () => {
+        logo = reader.result;
+        preview();
+      };
+      reader.readAsDataURL(f);
+    };
+    button(bar, "ロゴ解除", () => {
+      logo = "";
+      preview();
+    });
+    button(
+      bar,
+      "外観を保存",
+      async () => {
         try {
-          await request(path, data);
+          await request("brand", { color: color.value, logo });
           location.reload();
         } catch (e) {
-          showError(e);
+          alert(e.message);
         }
-      };
-    }
+      },
+      "primary",
+    );
+    (
+      await master(root, "companies", "会社", [
+        ...common,
+        ["closing", "決算月", "number"],
+        ["founded", "創業日", "date"],
+        active,
+      ])
+    )(d.companies);
   }
-  const common = [
-      ["code", "コード（英大文字・数字・_）"],
-      ["name", "名称"],
-    ],
-    active = ["active", "有効", "checkbox"];
+  (
+    await master(root, "segments", "事業", [
+      ...common,
+      ["starts", "開始日", "date"],
+      ["ends", "終了日", "date"],
+      active,
+    ])
+  )(d.segments);
   if (d.role === "admin") {
-    panel("会社", "companies", d.companies, [
-      ...common,
-      ["closing", "決算月", "number"],
-      ["founded", "創業日", "date"],
-      active,
-    ]);
-    delete roles.admin;
-    panel("ユーザー", "users", d.users, [
-      ["login", "ログイン名"],
-      [
-        "company",
-        "所属",
-        Object.fromEntries(d.companies.map((c) => [c.code, c.name])),
-      ],
-      ["role", "権限", roles],
-      ["password", "新パスワード", "password"],
-      active,
-    ]);
+    (
+      await master(root, "users", "ユーザー", [
+        ["login", "ログイン名"],
+        [
+          "company",
+          "所属",
+          Object.fromEntries(d.companies.map((c) => [c.code, c.name])),
+        ],
+        [
+          "role",
+          "権限",
+          { viewer: "閲覧者", editor: "入力者", reviewer: "検証者" },
+        ],
+        ["password", "新パスワード", "password"],
+        active,
+      ])
+    )(d.users);
   }
-  if (["admin", "editor"].includes(d.role)) {
-    panel("事業セグメント", "segments", d.segments, [
-      ...common,
-      ["starts", "適用開始", "date"],
-      ["ends", "適用終了", "date"],
-      active,
-    ]);
-    const products = await request("products");
-    if (products.length && d.segments.some((s) => s.active)) {
-      add(root, "h2", "商品と事業の対応");
-      for (const p of products) {
-        const form = add(root, "form", p.name);
-        const select = add(form, "select");
-        select.add(new Option("事業を選択", ""));
-        for (const s of d.segments)
-          select.add(new Option(s.name + (s.active ? "" : "（無効）"), s.code));
-        select.value =
-          d.assignments.find((a) => a.product === p.code)?.segment || "";
-        select.required = true;
-        add(form, "button", "保存");
-        form.onsubmit = async (e) => {
-          e.preventDefault();
-          try {
-            await request(
-              "assign/" + encodeURIComponent(p.code) + "/" + select.value,
-              {},
-            );
-            location.reload();
-          } catch (e) {
-            showError(e);
-          }
-        };
-      }
-    }
-  } else for (const s of d.segments) add(root, "p", s.code + " " + s.name);
-}
-load().catch(showError);
+  const products = await request("products");
+  if (products.length) {
+    const segs = Object.fromEntries(
+      d.segments.map((s) => [s.code, s.name + (s.active ? "" : "（無効）")]),
+    );
+    const assigned = new Map(d.assignments.map((a) => [a.product, a.segment]));
+    (
+      await master(root, "assignments", "商品と事業", [
+        ["product", "商品コード"],
+        ["productName", "商品名", "display"],
+        ["segment", "事業", segs],
+      ])
+    )(
+      products.map((p) => ({
+        product: p.code,
+        productName: p.name,
+        segment: assigned.get(p.code),
+      })),
+    );
+  }
+})().catch((e) => (document.getElementById("status").textContent = e.message));

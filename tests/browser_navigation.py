@@ -38,9 +38,11 @@ with sync_playwright() as playwright:
     expect(page.locator(".rail-login")).to_have_text("admin")
     expect(page.locator(".rail-avatar")).to_have_text("A")
     width = page.locator("main").bounding_box()["width"]
+    expect(close).to_have_attribute("aria-checked", "true")
     close.click()
     expect(rail).to_be_hidden()
     expect(opened).to_be_focused()
+    expect(opened).to_have_attribute("aria-checked","false")
     assert page.locator("main").bounding_box()["width"] >= width + 160
     page.reload()
     expect(rail).to_be_hidden()
@@ -56,6 +58,7 @@ with sync_playwright() as playwright:
     expect(page.locator("main")).to_have_attribute("inert", "")
     page.keyboard.press("Escape")
     expect(opened).to_be_focused()
+    expect(opened).to_have_attribute("aria-checked","false")
     expect(rail).to_be_hidden()
     page.set_viewport_size({"width": 1920, "height": 1080})
     expect(rail).to_be_visible()

@@ -37,9 +37,9 @@
   const shell = document.createElement("div");
   shell.className = "shell";
   main.before(shell);
-  shell.innerHTML = `<button id="menu-open" aria-expanded="false" aria-controls="rail" aria-label="メニューを開く">☰ <span>メニュー</span></button>
+  shell.innerHTML = `<button id="menu-open" aria-expanded="false" aria-controls="rail" aria-label="メニューを開く"><span aria-hidden="true">☰</span></button>
  <aside id="rail">
- <button id="menu-close" aria-controls="rail">メニューを閉じる ×</button>
+ <button id="menu-close" aria-controls="rail"></button>
  <a class="brand"><span class="mark">G</span><span>GenkaFlow<small>原価・経営管理</small></span></a>
  <label class="tenant">対象会社<select id="company-choice" disabled><option>読込中…</option></select></label>
  <nav aria-label="メインメニュー"></nav>
@@ -67,7 +67,12 @@
     const hidden = mobile.matches ? !overlay : collapsed;
     shell.classList.toggle("menu-collapsed", !mobile.matches && collapsed);
     rail.classList.toggle("expanded", overlay);
-    open.setAttribute("aria-expanded", String(!hidden));
+    for (const control of [open, close]) {
+      control.setAttribute("role", "switch");
+      control.setAttribute("aria-label", "メニュー表示");
+      control.setAttribute("aria-checked", String(!hidden));
+      control.removeAttribute("aria-expanded");
+    }
     main.inert = overlay;
   }
 
@@ -149,8 +154,11 @@
       } else a.removeAttribute("aria-current");
     }
     if (!page) {
-      document.querySelector(".eyebrow").textContent =
-        links.get(key).parentElement.firstChild.textContent;
+      document.querySelector(".period-control").hidden = [
+        "products",
+        "monthly",
+        "expenses",
+      ].includes(key);
       document.getElementById("page-title").textContent =
         links.get(key).textContent;
       display(key);
@@ -166,10 +174,33 @@
       return r.json();
     })
     .then((d) => {
+      const color = d.brand?.color || "#155ac4";
+      const root = document.documentElement.style;
+      root.setProperty("--company", color);
+      const rgb = color
+        .slice(1)
+        .match(/../g)
+        .map((x) => parseInt(x, 16) / 255)
+        .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+      root.setProperty(
+        "--company-text",
+        rgb[0] * 0.2126 + rgb[1] * 0.7152 + rgb[2] * 0.0722 > 0.179
+          ? "black"
+          : "white",
+      );
+      if (d.brand?.logo) {
+        const img = document.createElement("img");
+        img.src = d.brand.logo;
+        img.alt = d.companies.find((c) => c.code === d.current).name;
+        img.className = "company-logo";
+        rail.querySelector(".brand").replaceChildren(img);
+      }
       const login = rail.querySelector(".rail-login");
       login.textContent = d.login;
       login.title = d.login;
-      rail.querySelector(".rail-avatar").textContent = Array.from(d.login)[0].toUpperCase();
+      rail.querySelector(".rail-avatar").textContent = Array.from(
+        d.login,
+      )[0].toUpperCase();
       choice.replaceChildren();
       for (const c of d.companies.filter((c) => c.active))
         choice.add(new Option(c.name, c.code));

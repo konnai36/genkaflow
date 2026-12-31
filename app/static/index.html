@@ -5,13 +5,14 @@
   <title>GenkaFlow | 原価・経営管理</title>
   <link rel="stylesheet" href="/static/style.css">
   <script defer src="/static/sidebar.js"></script>
+  <script defer src="/static/grid.js"></script>
   <script src="/static/app.js" defer></script>
   <script src="/static/records.js" defer></script>
   <script src="/static/analytics.js" defer></script>
 </head>
 <body>
     <main>
-      <header><div><p class="eyebrow">経営管理</p><h1 id="page-title">ダッシュボード</h1><p class="note">項目名にマウスを重ねるか、キーボードでフォーカスすると説明が表示されます。</p></div>
+      <header><div><h1 id="page-title">ダッシュボード</h1></div>
         <div class="period-control"><label for="period" title="表示する月を選びます。前後の月の入力や分析にも使います。">対象年月 ⓘ</label><input type="month" id="period" value="2026-12"></div>
       </header>
       <div id="notice" role="status" aria-live="polite" hidden></div>
@@ -46,7 +47,7 @@
         </article>
       </section>
       <section class="view" id="simulation" hidden>
-        <div class="section-intro"><div><h2>利益シミュレーター</h2><p>基準月の実績をもとに、価格・数量・費用を変えた場合の会社全体の利益を試算します。元の実績は変更しません。</p></div><button id="sim-reset" class="secondary">条件リセット</button></div>
+        <div class="section-intro"><div><p>基準月の実績をもとに、価格・数量・費用を変えた場合の会社全体の利益を試算します。元の実績は変更しません。</p></div><button id="sim-reset" class="secondary">条件リセット</button></div>
         <div id="sim-status" class="inline-status" role="status" aria-live="polite"></div>
         <div class="simulation-layout">
           <article class="panel sim-controls"><h2>シミュレーション条件</h2>
@@ -68,9 +69,9 @@
         </div>
       </section>
       <section class="view" id="reports" hidden>
-        <div class="section-intro"><div><h2>月次経営レポート</h2><p>経営者向けのA4縦1枚。重要指標と判断材料を集約します。</p></div><div class="report-actions"><a id="trend-export" href="#" class="secondary">12か月CSV</a><a id="report-pdf" class="primary download" href="#" download>A4 PDF出力</a></div></div>
+        <div class="section-intro"><div><p>経営者向けのA4縦1枚。重要指標と判断材料を集約します。</p></div><div class="report-actions"><a id="trend-export" href="#" class="secondary">12か月CSV</a><a id="report-pdf" class="primary download" href="#" download>A4 PDF出力</a></div></div>
         <article class="panel report-sheet" id="executive-report">
-          <div class="report-heading"><div><div class="report-brand">GenkaFlow / MANAGEMENT REPORT</div><h2>月次経営レポート</h2></div><div class="report-period" id="report-period"></div></div>
+          <div class="report-heading print-heading"><div><div class="report-brand">GenkaFlow / MANAGEMENT REPORT</div><h2>月次経営レポート</h2></div><div class="report-period" id="report-period"></div></div>
           <div id="report-state" class="inline-status"></div>
           <div class="metrics report-metrics" id="report-kpis"></div>
           <div class="executive-grid">
@@ -91,17 +92,10 @@
         </article>
       </section>
       <section class="view" id="products" hidden>
-        <article class="panel"><h2>商品登録・変更</h2><p class="note">初期在庫は登録済みの全月次データより前の在庫数量です。</p>
-        <form id="product-form" class="form-grid">
-          <label title="一覧や入力で商品を区別する短い英数字です。">商品コード ⓘ<input name="code" required maxlength="40" pattern="[A-Za-z0-9_-]+" placeholder="P-001"></label>
-          <label title="商品一覧やレポートに表示する名前です。">商品名 ⓘ<input name="name" required maxlength="100" placeholder="商品名"></label>
-          <label title="登録した月次データより前に持っていた個数です.">初期在庫数 ⓘ<input name="opening_qty" required type="number" min="0" step="1" value="0"></label>
-          <div class="actions"><button class="primary" type="submit">保存</button><button class="secondary" type="reset">クリア</button></div>
-        </form></article>
-        <article class="panel"><h2>商品一覧</h2><div class="table-scroll"><table><thead><tr><th>商品コード</th><th>商品名</th><th class="num">初期在庫</th><th>操作</th></tr></thead><tbody id="product-rows"></tbody></table></div></article>
+        <div id="product-grid"></div>
       </section>
       <section class="view" id="monthly" hidden>
-        <article class="panel"><h2>生産・販売実績</h2><p class="note">対象年月の商品ごとに入力します。同じ商品・年月を保存すると内容が更新されます。原価欄は1個あたりの円額です。固定費や金利は「月次経費」で入力します。</p>
+        <article class="panel"><p class="note">対象年月の商品ごとに入力します。同じ商品・年月を保存すると内容が更新されます。原価欄は1個あたりの円額です。固定費や金利は「月次経費」で入力します。</p>
         <form id="monthly-form" class="form-grid">
           <label>年月<input name="period" type="month" required></label>
           <label title="登録済みの商品から入力対象を選びます。">商品 ⓘ<select name="code" required></select></label>
@@ -116,10 +110,10 @@
           <label title="配達料や販売手数料など、販売数に応じて増える費用です。">変動販売費（円/個） ⓘ<input name="variable_sales" type="number" min="0" step="1" value="0" required></label>
           <div class="actions"><button class="primary" type="submit">月次実績を保存</button><button class="secondary" type="button" data-new>新規入力</button></div>
         </form></article>
-        <article class="panel"><h2>登録済み実績</h2><div id="monthly-list"></div></article>
+        <article class="panel"><div id="monthly-list"></div></article>
       </section>
       <section class="view" id="expenses" hidden>
-        <article class="panel"><h2>月次経費の登録・変更</h2>
+        <article class="panel">
         <p class="note">固定販売管理費と支払金利を入力します。商品単価に含めた費用は重ねて入力しません。</p>
         <form id="expense-form" class="form-grid">
           <label>年月<input name="period" type="month" required></label>
@@ -127,11 +121,11 @@
           <label>支払金利（円）<input name="interest" type="number" min="0" step="1" value="0" required></label>
           <div class="actions"><button class="primary" type="submit">経費を保存</button><button class="secondary" type="button" data-new>新規入力</button></div>
         </form></article>
-        <article class="panel"><h2>登録済みの月次経費</h2><div id="expense-list"></div></article>
+        <article class="panel"><div id="expense-list"></div></article>
       </section>
       <section class="view" id="inventory" hidden>
         <article class="panel"><h2>対象月の在庫数量</h2><div id="inventory-list"></div></article>
-        <article class="panel"><h2>在庫調整の登録・変更</h2>
+        <article class="panel"><h2>在庫調整</h2>
         <p class="note">棚卸差異などを増減数で入力します。月末在庫と翌月以降の繰越数量に反映されます。</p>
         <form id="adjustment-form" class="form-grid">
           <label>年月<input name="period" type="month" required></label>
