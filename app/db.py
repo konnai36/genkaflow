@@ -93,6 +93,13 @@ def provision(db, code):
         code TEXT PRIMARY KEY,name TEXT NOT NULL,starts TEXT,ends TEXT,active BOOLEAN NOT NULL)""")
     db.execute("""CREATE TABLE IF NOT EXISTS assignments (
         product TEXT PRIMARY KEY REFERENCES products(code),segment TEXT NOT NULL REFERENCES segments(code))""")
+    for migration in sorted(
+        (Path(__file__).resolve().parents[1] / "migrations").glob("*.sql")
+    ):
+        if migration.name[:3] >= "003":
+            for statement in migration.read_text().split(";"):
+                if statement.strip():
+                    db.execute(statement)
     if db.pg:
         db.execute("SET LOCAL search_path TO public")
 
@@ -127,7 +134,7 @@ def initialize():
                 db.execute(statement)
         for row in db.all("SELECT code FROM companies"):
             setup_company(db, row["code"])
-        for version in ("001_initial_schema", "002_directory"):
+        for version in ("001_initial_schema", "002_directory", "003_history"):
             db.execute(
                 "INSERT INTO schema_migrations(version) VALUES (?) ON CONFLICT(version) DO NOTHING",
                 (version,),
