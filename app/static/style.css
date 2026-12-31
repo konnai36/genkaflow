@@ -37,3 +37,7 @@ input,select{background:#fff;color:var(--ink);border:1px solid #b7c6d9;border-ra
 #results th,#results td{font-size:8pt;padding:3px;white-space:normal}
 #results .printing::after{content:"概要（先頭12件まで）"}
 }
+#masters textarea{border:1px solid #acbfd4;border-radius:6px;min-height:74px;width:min(330px,75vw);font:inherit;padding:8px}
+#masters summary{cursor:pointer;font-weight:bold;color:#155da3;padding:14px 0}
+#candidates{display:flex;gap:16px;flex-wrap:wrap}
+.office{border-radius:10px}

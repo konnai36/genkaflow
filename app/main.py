@@ -32,6 +32,8 @@ from . import history
 app.include_router(history.router)
 from . import plans
 app.include_router(plans.router)
+from . import decisions
+app.include_router(decisions.router)
 app.include_router(router)
 
 @app.middleware("http")
