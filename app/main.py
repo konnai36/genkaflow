@@ -1,4 +1,5 @@
 from . import history, plans, decisions
+from . import excel
 import os
 import re
 import csv
@@ -47,6 +48,7 @@ app.include_router(history.router)
 app.include_router(plans.router)
 app.include_router(decisions.router)
 app.include_router(router)
+app.include_router(excel.router)
 
 
 @app.middleware("http")
@@ -181,26 +183,30 @@ def products():
 
 @app.put("/api/products/{code}")
 def save_product(code: str, p: Product):
-    if code != p.code:
-        raise HTTPException(400, "商品コードが一致しません")
     with connect() as db:
         acquire_write_lock(db)
-        old = db.one("SELECT opening_qty FROM products WHERE code=?", (code,))
-        if (
-            old
-            and old["opening_qty"] != p.opening_qty
-            and db.one("SELECT seq FROM journal WHERE action='確定' LIMIT 1")
-        ):
-            raise HTTPException(409, "確定履歴があるため初期在庫を変更できません")
-        db.execute(
-            """INSERT INTO products(code,name,opening_qty) VALUES(?,?,?)
-                    ON CONFLICT(code) DO UPDATE SET name=excluded.name, opening_qty=excluded.opening_qty""",
-            (p.code, p.name, p.opening_qty),
-        )
-        wrong = inventory_check(db, code)
-        if wrong:
-            raise HTTPException(409, f"{wrong}の在庫がマイナスになります")
+        write_product(db, code, p)
     return p
+
+
+def write_product(db, code, p):
+    if code != p.code:
+        raise HTTPException(400, "商品コードが一致しません")
+    old = db.one("SELECT opening_qty FROM products WHERE code=?", (code,))
+    if (
+        old
+        and old["opening_qty"] != p.opening_qty
+        and db.one("SELECT seq FROM journal WHERE action='確定' LIMIT 1")
+    ):
+        raise HTTPException(409, "確定履歴があるため初期在庫を変更できません")
+    db.execute(
+        """INSERT INTO products(code,name,opening_qty) VALUES(?,?,?)
+                ON CONFLICT(code) DO UPDATE SET name=excluded.name, opening_qty=excluded.opening_qty""",
+        (p.code, p.name, p.opening_qty),
+    )
+    wrong = inventory_check(db, code)
+    if wrong:
+        raise HTTPException(409, f"{wrong}の在庫がマイナスになります")
 
 
 @app.get("/api/monthly")
@@ -214,6 +220,19 @@ def monthly(period: str | None = None):
 
 @app.put("/api/monthly/{period}/{code}")
 def save_monthly(request: Request, period: str, code: str, r: PeriodRecord):
+    with connect() as db:
+        acquire_write_lock(db)
+        write_monthly(db, request, period, code, r)
+        wrong = inventory_check(db, code)
+        if wrong:
+            raise HTTPException(
+                409,
+                f"{wrong}の在庫がマイナスになります。生産数・販売数・初期在庫を確認してください。",
+            )
+    return r
+
+
+def write_monthly(db, request, period, code, r):
     period_value(period)
     if (r.period, r.code) != (period, code):
         raise HTTPException(400, "年月・商品コードが一致しません")
@@ -230,31 +249,22 @@ def save_monthly(request: Request, period: str, code: str, r: PeriodRecord):
         "outsourcing",
         "variable_sales",
     )
-    with connect() as db:
-        acquire_write_lock(db)
-        history.check(db, period)
-        history.log(db, request, period, "入力", r.model_dump())
-        if not db.one("SELECT code FROM products WHERE code=?", (code,)):
-            raise HTTPException(404, "商品が登録されていません")
-        existing = db.one(
-            "SELECT code FROM monthly WHERE period=? AND code=?", (period, code)
-        )
-        db.execute(
-            """INSERT INTO monthly(period,code,produced,sold,price,material,packaging,labor,overhead,outsourcing,variable_sales)
-        VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(period,code) DO UPDATE SET
-        produced=excluded.produced,sold=excluded.sold,price=excluded.price,material=excluded.material,packaging=excluded.packaging,
-        labor=excluded.labor,overhead=excluded.overhead,outsourcing=excluded.outsourcing,variable_sales=excluded.variable_sales""",
-            tuple(getattr(r, x) for x in fields),
-        )
-        if existing is None:
-            history.capture(db, period, code)
-        wrong = inventory_check(db, code)
-        if wrong:
-            raise HTTPException(
-                409,
-                f"{wrong}の在庫がマイナスになります。生産数・販売数・初期在庫を確認してください。",
-            )
-    return r
+    history.check(db, period)
+    history.log(db, request, period, "入力", r.model_dump())
+    if not db.one("SELECT code FROM products WHERE code=?", (code,)):
+        raise HTTPException(404, "商品が登録されていません")
+    existing = db.one(
+        "SELECT code FROM monthly WHERE period=? AND code=?", (period, code)
+    )
+    db.execute(
+        """INSERT INTO monthly(period,code,produced,sold,price,material,packaging,labor,overhead,outsourcing,variable_sales)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(period,code) DO UPDATE SET
+    produced=excluded.produced,sold=excluded.sold,price=excluded.price,material=excluded.material,packaging=excluded.packaging,
+    labor=excluded.labor,overhead=excluded.overhead,outsourcing=excluded.outsourcing,variable_sales=excluded.variable_sales""",
+        tuple(getattr(r, x) for x in fields),
+    )
+    if existing is None:
+        history.capture(db, period, code)
 
 
 @app.delete("/api/monthly/{period}/{code}")
@@ -286,19 +296,23 @@ def get_expense(period: str | None = None):
 
 @app.put("/api/expenses/{period}")
 def save_expense(request: Request, period: str, r: Expense):
+    with connect() as db:
+        acquire_write_lock(db)
+        write_expense(db, request, period, r)
+    return r
+
+
+def write_expense(db, request, period, r):
     period_value(period)
     if r.period != period:
         raise HTTPException(400, "年月が一致しません")
-    with connect() as db:
-        acquire_write_lock(db)
-        history.check(db, period)
-        history.log(db, request, period, "入力", r.model_dump())
-        db.execute(
-            """INSERT INTO expenses(period,fixed_sga,interest) VALUES(?,?,?)
-        ON CONFLICT(period) DO UPDATE SET fixed_sga=excluded.fixed_sga,interest=excluded.interest""",
-            (period, r.fixed_sga, r.interest),
-        )
-    return r
+    history.check(db, period)
+    history.log(db, request, period, "入力", r.model_dump())
+    db.execute(
+        """INSERT INTO expenses(period,fixed_sga,interest) VALUES(?,?,?)
+    ON CONFLICT(period) DO UPDATE SET fixed_sga=excluded.fixed_sga,interest=excluded.interest""",
+        (period, r.fixed_sga, r.interest),
+    )
 
 
 @app.delete("/api/expenses/{period}")
@@ -327,25 +341,37 @@ def inventory_adjustments():
 
 
 @app.put("/api/inventory-adjustments/{period}/{code}")
-def save_inventory_adjustment(request: Request, period: str, code: str, entry: InventoryAdjustment):
-    period_value(period)
-    if entry.delta == 0:
-        raise HTTPException(422, "増減数には0以外を入力してください")
+def save_inventory_adjustment(
+    request: Request, period: str, code: str, entry: InventoryAdjustment
+):
     with connect() as db:
         acquire_write_lock(db)
-        history.check(db, period)
-        if not db.one("SELECT code FROM products WHERE code=?", (code,)):
-            raise HTTPException(404, "商品が登録されていません")
-        db.execute(
-            """INSERT INTO inventory_adjustments(period,code,delta,reason) VALUES(?,?,?,?)
-               ON CONFLICT(period,code) DO UPDATE SET delta=excluded.delta,reason=excluded.reason""",
-            (period, code, entry.delta, entry.reason),
-        )
+        write_inventory_adjustment(db, request, period, code, entry)
         wrong = inventory_check(db, code)
         if wrong:
             raise HTTPException(409, f"{wrong}の在庫がマイナスになります")
-        history.log(db, request, period, "入力", {"inventory_adjustment": {"code": code, **entry.model_dump()}})
     return entry
+
+
+def write_inventory_adjustment(db, request, period, code, entry):
+    period_value(period)
+    if entry.delta == 0:
+        raise HTTPException(422, "増減数には0以外を入力してください")
+    history.check(db, period)
+    if not db.one("SELECT code FROM products WHERE code=?", (code,)):
+        raise HTTPException(404, "商品が登録されていません")
+    db.execute(
+        """INSERT INTO inventory_adjustments(period,code,delta,reason) VALUES(?,?,?,?)
+           ON CONFLICT(period,code) DO UPDATE SET delta=excluded.delta,reason=excluded.reason""",
+        (period, code, entry.delta, entry.reason),
+    )
+    history.log(
+        db,
+        request,
+        period,
+        "入力",
+        {"inventory_adjustment": {"code": code, **entry.model_dump()}},
+    )
 
 
 @app.delete("/api/inventory-adjustments/{period}/{code}")
@@ -354,13 +380,22 @@ def remove_inventory_adjustment(request: Request, period: str, code: str):
     with connect() as db:
         acquire_write_lock(db)
         history.check(db, period)
-        row = db.one("DELETE FROM inventory_adjustments WHERE period=? AND code=? RETURNING *", (period, code))
+        row = db.one(
+            "DELETE FROM inventory_adjustments WHERE period=? AND code=? RETURNING *",
+            (period, code),
+        )
         if not row:
             raise HTTPException(404, "在庫調整がありません")
         wrong = inventory_check(db, code)
         if wrong:
             raise HTTPException(409, f"{wrong}の在庫がマイナスになります")
-        history.log(db, request, period, "入力", {"operation": "削除", "inventory_adjustment": row})
+        history.log(
+            db,
+            request,
+            period,
+            "入力",
+            {"operation": "削除", "inventory_adjustment": row},
+        )
     return {"ok": True}
 
 

@@ -73,6 +73,7 @@ window.GenkaRecords = (() => {
       render();
     };
     const count = element(toolbar, "output");
+    if(config.endpoint) GenkaGrid.excel(toolbar,config.endpoint);
     const wrapper = element(root, "div");
     wrapper.className = "table-scroll";
     const table = element(wrapper, "table");

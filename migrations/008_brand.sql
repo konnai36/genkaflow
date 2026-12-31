@@ -1,0 +1,5 @@
+CREATE TABLE IF NOT EXISTS brand (
+    id INTEGER PRIMARY KEY CHECK (id=1),
+    color TEXT NOT NULL,
+    logo TEXT NOT NULL
+);
