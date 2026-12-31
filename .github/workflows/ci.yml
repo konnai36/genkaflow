@@ -39,3 +39,4 @@ jobs:
           pip install playwright==1.55.0
           python -m playwright install --with-deps chromium
           python tests/browser_navigation.py
+          python tests/browser_records.py

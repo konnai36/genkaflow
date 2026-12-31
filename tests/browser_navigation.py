@@ -7,7 +7,7 @@ from playwright.sync_api import expect, sync_playwright
 STATIC = Path(__file__).resolve().parents[1] / "app/static"
 URL = "http://genkaflow.test/static/plans.html?company=DEFAULT"
 DOCUMENT = """<!doctype html><html lang="ja"><head>
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="/static/style.css">
 <script defer src="/static/sidebar.js"></script>
 </head><body><main></main></body></html>"""

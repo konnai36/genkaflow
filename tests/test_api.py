@@ -80,6 +80,36 @@ class ApiTest(unittest.TestCase):
         self.period("2026-12",produced=99,sold=80,expected=409)
         self.assertEqual(self.client.get("/api/report?period=2027-01").json()["inventory"][0]["closing_qty"],0)
         self.assertTrue(self.client.get("/api/export?period=2026-12").content.startswith(b'\xef\xbb\xbf'))
+    def test_historical_crud_and_inventory_adjustments(self):
+        self.product(opening=5)
+        self.period("2026-10", produced=10, sold=0)
+        self.period("2026-11", produced=0, sold=10)
+        self.assertEqual(len(self.client.get("/api/monthly").json()), 2)
+        monthly = "/api/monthly/2026-10/A"
+        self.assertEqual(self.client.delete(monthly).status_code, 409)
+        self.assertEqual(len(self.client.get("/api/monthly?period=2026-10").json()), 1)
+
+        adjustment = "/api/inventory-adjustments/2026-10/A"
+        self.save(adjustment, {"delta": 9, "reason": "棚卸差異"})
+        self.assertEqual(self.client.delete(monthly).status_code, 200)
+        self.assertEqual(self.client.get("/api/monthly?period=2026-10").json(), [])
+        self.assertEqual(self.client.delete(adjustment).status_code, 409)
+        self.save(adjustment, {"delta": 7, "reason": "棚卸再確認"})
+        inventory = self.client.get("/api/report?period=2026-11").json()["inventory"][0]
+        self.assertEqual((inventory["opening_qty"], inventory["closing_qty"]), (12, 2))
+        self.assertEqual(self.client.get("/api/inventory-adjustments").json()[0]["delta"], 7)
+        self.assertEqual(self.client.delete("/api/monthly/2026-11/A").status_code, 200)
+        self.assertEqual(self.client.delete(adjustment).status_code, 200)
+        self.assertEqual(self.client.get("/api/inventory-adjustments").json(), [])
+
+        expenses = "/api/expenses/2026-10"
+        self.save(expenses, {"period": "2026-10", "fixed_sga": 1000, "interest": 10})
+        self.save(expenses, {"period": "2026-10", "fixed_sga": 1200, "interest": 15})
+        self.assertEqual(self.client.get("/api/expenses").json()[0]["fixed_sga"], 1200)
+        self.assertEqual(self.client.delete(expenses).status_code, 200)
+        self.assertEqual(self.client.get("/api/expenses").json(), [])
+        self.assertEqual(self.client.delete(expenses).status_code, 404)
+
     def test_allocation_reconciles_and_zero_sales(self):
         self.product("A");self.product("B")
         self.period(code="A",sold=3);self.period(code="B",sold=4)

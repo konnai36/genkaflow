@@ -6,6 +6,7 @@
   <link rel="stylesheet" href="/static/style.css">
   <script defer src="/static/sidebar.js"></script>
   <script src="/static/app.js" defer></script>
+  <script src="/static/records.js" defer></script>
   <script src="/static/analytics.js" defer></script>
 </head>
 <body>
@@ -102,7 +103,8 @@
       <section class="view" id="monthly" hidden>
         <article class="panel"><h2>生産・販売実績</h2><p class="note">対象年月の商品ごとに入力します。同じ商品・年月を保存すると内容が更新されます。原価欄は1個あたりの円額です。固定費や金利は「月次経費」で入力します。</p>
         <form id="monthly-form" class="form-grid">
-          <label class="span" title="登録済みの商品から入力対象を選びます。">商品 ⓘ<select name="code" required></select></label>
+          <label>年月<input name="period" type="month" required></label>
+          <label title="登録済みの商品から入力対象を選びます。">商品 ⓘ<select name="code" required></select></label>
           <label title="この月に作った個数です。">生産数量 ⓘ<input name="produced" type="number" min="0" step="1" value="0" required></label>
           <label title="この月に売れた個数です。">販売数量 ⓘ<input name="sold" type="number" min="0" step="1" value="0" required></label>
           <label title="値引き後の実績を含む、1個あたりの平均販売価格です。">平均販売単価（円） ⓘ<input name="price" type="number" min="0" step="1" value="0" required></label>
@@ -112,18 +114,34 @@
           <label title="光熱費など製造費用を商品1個あたりに割り当てます。">製造経費（円/個） ⓘ<input name="overhead" type="number" min="0" step="1" value="0" required></label>
           <label title="製造工程を外部に依頼した場合の1個あたり費用です。">外注費（円/個） ⓘ<input name="outsourcing" type="number" min="0" step="1" value="0" required></label>
           <label title="配達料や販売手数料など、販売数に応じて増える費用です。">変動販売費（円/個） ⓘ<input name="variable_sales" type="number" min="0" step="1" value="0" required></label>
-          <div class="actions"><button class="primary" type="submit">月次実績を保存</button></div>
+          <div class="actions"><button class="primary" type="submit">月次実績を保存</button><button class="secondary" type="button" data-new>新規入力</button></div>
         </form></article>
-        <article class="panel"><h2>登録済み実績</h2><div class="table-scroll"><table><thead><tr><th>商品</th><th class="num">生産</th><th class="num">販売</th><th class="num">販売単価</th><th class="num">製造単価</th><th>操作</th></tr></thead><tbody id="monthly-rows"></tbody></table></div></article>
+        <article class="panel"><h2>登録済み実績</h2><div id="monthly-list"></div></article>
       </section>
-      <section class="view" id="expenses" hidden><article class="panel"><h2 title="販売数に応じて変わる費用を除き、毎月かかる経費を登録します。">月次経費 ⓘ</h2><p class="note">対象月の販売費・管理費（固定費分）と支払金利を登録します。商品単価に含めた費用は二重計上しないでください。</p>
+      <section class="view" id="expenses" hidden>
+        <article class="panel"><h2>月次経費の登録・変更</h2>
+        <p class="note">固定販売管理費と支払金利を入力します。商品単価に含めた費用は重ねて入力しません。</p>
         <form id="expense-form" class="form-grid">
-          <label title="家賃や固定給など毎月かかる費用です。単価に含めた費用は重ねて入力しません。">固定販売管理費（円） ⓘ<input name="fixed_sga" type="number" min="0" step="1" value="0" required></label>
-          <label title="借入金などに対してその月に支払う利息です。">金融費用・支払金利（円） ⓘ<input name="interest" type="number" min="0" step="1" value="0" required></label>
-          <div class="actions"><button class="primary" type="submit">経費を保存</button></div>
-        </form></article></section>
-      <section class="view" id="inventory" hidden><article class="panel"><h2>月次在庫数量</h2><p class="note">月初の個数＋その月に作った個数－売れた個数で計算します。金額や賞味期限別の管理は行いません。</p>
-        <div class="table-scroll"><table><thead><tr><th>商品コード</th><th>商品</th><th class="num">月初在庫</th><th class="num">月末在庫</th></tr></thead><tbody id="inventory-rows"></tbody></table></div></article></section>
+          <label>年月<input name="period" type="month" required></label>
+          <label>固定販売管理費（円）<input name="fixed_sga" type="number" min="0" step="1" value="0" required></label>
+          <label>支払金利（円）<input name="interest" type="number" min="0" step="1" value="0" required></label>
+          <div class="actions"><button class="primary" type="submit">経費を保存</button><button class="secondary" type="button" data-new>新規入力</button></div>
+        </form></article>
+        <article class="panel"><h2>登録済みの月次経費</h2><div id="expense-list"></div></article>
+      </section>
+      <section class="view" id="inventory" hidden>
+        <article class="panel"><h2>対象月の在庫数量</h2><div id="inventory-list"></div></article>
+        <article class="panel"><h2>在庫調整の登録・変更</h2>
+        <p class="note">棚卸差異などを増減数で入力します。月末在庫と翌月以降の繰越数量に反映されます。</p>
+        <form id="adjustment-form" class="form-grid">
+          <label>年月<input name="period" type="month" required></label>
+          <label>商品<select name="code" required></select></label>
+          <label>増減数（個）<input name="delta" type="number" min="-1000000" max="1000000" step="1" required></label>
+          <label>理由<input name="reason" maxlength="200" required></label>
+          <div class="actions"><button class="primary" type="submit">在庫調整を保存</button><button class="secondary" type="button" data-new>新規入力</button></div>
+        </form></article>
+        <article class="panel"><h2>在庫調整履歴</h2><div id="adjustment-list"></div></article>
+      </section>
       <footer>GenkaFlow v0.3.0 · 製造業向け統合経営管理システム</footer>
     </main>
 </body></html>

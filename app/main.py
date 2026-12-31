@@ -204,9 +204,11 @@ def save_product(code: str, p: Product):
 
 
 @app.get("/api/monthly")
-def monthly(period: str):
-    period_value(period)
+def monthly(period: str | None = None):
     with connect() as db:
+        if period is None:
+            return db.all("SELECT * FROM monthly ORDER BY period DESC,code")
+        period_value(period)
         return db.all("SELECT * FROM monthly WHERE period=? ORDER BY code", (period,))
 
 
@@ -255,10 +257,30 @@ def save_monthly(request: Request, period: str, code: str, r: PeriodRecord):
     return r
 
 
-@app.get("/api/expenses")
-def get_expense(period: str):
+@app.delete("/api/monthly/{period}/{code}")
+def remove_monthly(request: Request, period: str, code: str):
     period_value(period)
     with connect() as db:
+        acquire_write_lock(db)
+        history.check(db, period)
+        row = db.one("SELECT * FROM monthly WHERE period=? AND code=?", (period, code))
+        if not row:
+            raise HTTPException(404, "生産・販売実績がありません")
+        db.execute("DELETE FROM attribution WHERE period=? AND code=?", (period, code))
+        db.execute("DELETE FROM monthly WHERE period=? AND code=?", (period, code))
+        wrong = inventory_check(db, code)
+        if wrong:
+            raise HTTPException(409, f"{wrong}の在庫がマイナスになります")
+        history.log(db, request, period, "入力", {"operation": "削除", "monthly": row})
+    return {"ok": True}
+
+
+@app.get("/api/expenses")
+def get_expense(period: str | None = None):
+    with connect() as db:
+        if period is None:
+            return db.all("SELECT * FROM expenses ORDER BY period DESC")
+        period_value(period)
         return db.one("SELECT * FROM expenses WHERE period=?", (period,))
 
 
@@ -279,6 +301,73 @@ def save_expense(request: Request, period: str, r: Expense):
     return r
 
 
+@app.delete("/api/expenses/{period}")
+def remove_expense(request: Request, period: str):
+    period_value(period)
+    with connect() as db:
+        acquire_write_lock(db)
+        history.check(db, period)
+        row = db.one("DELETE FROM expenses WHERE period=? RETURNING *", (period,))
+        if not row:
+            raise HTTPException(404, "月次経費がありません")
+        history.log(db, request, period, "入力", {"operation": "削除", "expenses": row})
+    return {"ok": True}
+
+
+class InventoryAdjustment(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    delta: int = Field(ge=-MAX_VALUE, le=MAX_VALUE)
+    reason: str = Field(min_length=1, max_length=200)
+
+
+@app.get("/api/inventory-adjustments")
+def inventory_adjustments():
+    with connect() as db:
+        return db.all("SELECT * FROM inventory_adjustments ORDER BY period DESC,code")
+
+
+@app.put("/api/inventory-adjustments/{period}/{code}")
+def save_inventory_adjustment(request: Request, period: str, code: str, entry: InventoryAdjustment):
+    period_value(period)
+    if entry.delta == 0:
+        raise HTTPException(422, "増減数には0以外を入力してください")
+    with connect() as db:
+        acquire_write_lock(db)
+        history.check(db, period)
+        if not db.one("SELECT code FROM products WHERE code=?", (code,)):
+            raise HTTPException(404, "商品が登録されていません")
+        db.execute(
+            """INSERT INTO inventory_adjustments(period,code,delta,reason) VALUES(?,?,?,?)
+               ON CONFLICT(period,code) DO UPDATE SET delta=excluded.delta,reason=excluded.reason""",
+            (period, code, entry.delta, entry.reason),
+        )
+        wrong = inventory_check(db, code)
+        if wrong:
+            raise HTTPException(409, f"{wrong}の在庫がマイナスになります")
+        history.log(db, request, period, "入力", {"inventory_adjustment": {"code": code, **entry.model_dump()}})
+    return entry
+
+
+@app.delete("/api/inventory-adjustments/{period}/{code}")
+def remove_inventory_adjustment(request: Request, period: str, code: str):
+    period_value(period)
+    with connect() as db:
+        acquire_write_lock(db)
+        history.check(db, period)
+        row = db.one("DELETE FROM inventory_adjustments WHERE period=? AND code=? RETURNING *", (period, code))
+        if not row:
+            raise HTTPException(404, "在庫調整がありません")
+        wrong = inventory_check(db, code)
+        if wrong:
+            raise HTTPException(409, f"{wrong}の在庫がマイナスになります")
+        history.log(db, request, period, "入力", {"operation": "削除", "inventory_adjustment": row})
+    return {"ok": True}
+
+
+def adjustments_through(db, period):
+    return db.all("SELECT * FROM inventory_adjustments WHERE period<=?", (period,))
+
+
 def report_data(period):
     period_value(period)
     with connect() as db:
@@ -291,7 +380,8 @@ def report_data(period):
             "SELECT * FROM monthly WHERE period<=? ORDER BY period,code", (period,)
         )
         exp = db.one("SELECT * FROM expenses WHERE period=?", (period,))
-    return calculate(products, records, exp, period)
+        adjustments = adjustments_through(db, period)
+    return calculate(products, records, exp, period, adjustments)
 
 
 @app.get("/api/report")
@@ -335,8 +425,9 @@ def executive_pdf(period: str):
             "SELECT * FROM expenses WHERE period>=? AND period<=? ORDER BY period",
             (window[0], period),
         )
+        adjustments = adjustments_through(db, period)
     expense = next((r for r in expenses if r["period"] == period), None)
-    r = calculate(products, records, expense, period)
+    r = calculate(products, records, expense, period, adjustments)
     history = trend_report(products, records, expenses, window)
     return Response(
         generate_pdf(r, history),
@@ -434,7 +525,8 @@ def periods():
         return [
             r["period"]
             for r in db.all(
-                "SELECT period FROM monthly UNION SELECT period FROM expenses ORDER BY period DESC"
+                """SELECT period FROM monthly UNION SELECT period FROM expenses
+                   UNION SELECT period FROM inventory_adjustments ORDER BY period DESC"""
             )
         ]
 
