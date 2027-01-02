@@ -167,4 +167,7 @@ with TemporaryDirectory() as data:
         assert page.locator("#sim-contribution-pie").evaluate(
             "c => c.getContext('2d').getImageData(c.width/2, c.height/2, 1, 1).data[3]"
         ) > 0
+        page.set_viewport_size({"width": 390, "height": 844})
+        expect(page.locator("#sim-cost-pie")).to_be_visible()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         page.unroute_all(behavior="wait")
