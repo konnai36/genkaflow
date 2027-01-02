@@ -145,3 +145,26 @@ with TemporaryDirectory() as data:
         expect(page.locator("#grid-companies tbody input")).to_have_count(0)
         page.goto(URL+"/#view=reports")
         expect(page.get_by_role("heading",name="月次経営レポート",exact=True)).to_have_count(1)
+        assert client.put("/api/segments", json={"code": "OEM", "name": "受託製造"}).is_success
+        assert client.put("/api/assign/A/OEM", json={}).is_success
+        assert client.put("/api/monthly/2025-07/A", json={
+            "period": "2025-07", "code": "A", "produced": 10, "sold": 4,
+            "price": 100, "material": 10, "packaging": 5, "labor": 1,
+            "overhead": 1, "outsourcing": 0, "variable_sales": 0,
+        }).is_success
+        assert client.put("/api/expenses/2025-07", json={
+            "period": "2025-07", "fixed_sga": 50, "interest": 5,
+        }).is_success
+        page.goto(URL + "/#view=simulation")
+        page.locator("#period").fill("2025-07")
+        expect(page.locator("#sim-contribution-top")).to_contain_text("変更済み")
+        expect(page.locator("#sim-contribution-breakdown")).to_contain_text("100%")
+        expect(page.locator("#sim-cost-breakdown")).to_contain_text("%")
+        expect(page.locator("#sim-comparison")).to_contain_text("100%")
+        page.locator("#sim-group").select_option("segments")
+        expect(page.locator("#sim-contribution-top")).to_contain_text("受託製造")
+        expect(page.locator("#sim-contribution-pie")).to_be_visible()
+        assert page.locator("#sim-contribution-pie").evaluate(
+            "c => c.getContext('2d').getImageData(c.width/2, c.height/2, 1, 1).data[3]"
+        ) > 0
+        page.unroute_all(behavior="wait")

@@ -74,6 +74,9 @@ def simulate_report(
                 "variable_sales_total": var_cost,
                 "contribution": contribution,
                 "base_contribution": r["contribution"],
+                "contribution_rate": rate(contribution, sales),
+                "segment": r.get("segment"),
+                "segment_name": r.get("segment_name"),
                 "contribution_delta": contribution - r["contribution"],
                 "supply_shortfall": max(0, qty - r["opening_qty"] - r["produced"] - r.get("adjustment", 0)),
             }
@@ -106,7 +109,34 @@ def simulate_report(
         k: None if total[k] is None or base[k] is None else round(total[k] - base[k], 2)
         for k in keys
     }
+    groups = {}
+    for row in scenario_rows:
+        segment = row["segment"]
+        group = groups.setdefault(segment, {
+            "code": segment,
+            "name": row["segment_name"] or segment,
+            "contribution": 0,
+            "base_contribution": 0,
+        })
+        group["contribution"] += row["contribution"]
+        group["base_contribution"] += row["base_contribution"]
+    for grouping in (scenario_rows, groups.values()):
+        positive_total = sum(max(0, row["contribution"]) for row in grouping)
+        for row in grouping:
+            amount = row["contribution"]
+            row["positive_share"] = rate(amount, positive_total) if amount >= 0 else None
+    cost_breakdown = [
+        {"key": key, "amount": total[key]}
+        for key in ("cost", "variable_sales_total", "fixed_sga", "interest")
+    ]
+    cost_total = sum(item["amount"] for item in cost_breakdown)
+    for item in cost_breakdown:
+        item["share"] = rate(item["amount"], cost_total)
     return {
+        "segments": list(groups.values()),
+        "cost_breakdown": cost_breakdown,
+        "sales_percent": {key: rate(total[key], total["sales"]) for key in keys
+                          if key not in {"sold", "contribution_rate", "profit_rate"} and total[key] is not None},
         "period": report["period"],
         "code": code,
         "base": {k: base[k] for k in keys},

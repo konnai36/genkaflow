@@ -404,7 +404,7 @@ def adjustments_through(db, period):
     return db.all("SELECT * FROM inventory_adjustments WHERE period<=?", (period,))
 
 
-def report_data(period):
+def report_data(period, include_segments=False):
     period_value(period)
     with connect() as db:
         if db.pg:
@@ -417,7 +417,18 @@ def report_data(period):
         )
         exp = db.one("SELECT * FROM expenses WHERE period=?", (period,))
         adjustments = adjustments_through(db, period)
-    return calculate(products, records, exp, period, adjustments)
+        segments = {
+            row["code"]: row for row in db.all(
+                "SELECT code, segment, name FROM attribution WHERE period=?", (period,)
+            )
+        } if include_segments else {}
+    report = calculate(products, records, exp, period, adjustments)
+    if include_segments:
+        for row in report["rows"]:
+            attribution = segments.get(row["code"], {})
+            row["segment"] = attribution.get("segment")
+            row["segment_name"] = attribution.get("name")
+    return report
 
 
 @app.get("/api/report")
@@ -538,7 +549,7 @@ def simulation(
     fixed_change: int = Query(0, ge=-100, le=300),
     interest_change: int = Query(0, ge=-100, le=300),
 ):
-    r = report_data(period)
+    r = report_data(period, include_segments=True)
     if not r["rows"] or not r["expense_entered"]:
         raise HTTPException(409, "基準月の生産・販売実績と月次経費を入力してください。")
     if code and not any(x["code"] == code for x in r["rows"]):

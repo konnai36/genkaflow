@@ -159,6 +159,29 @@ class ApiTest(unittest.TestCase):
         self.assertIsNone(zero["scenario"]["break_even"])
         self.assertIsNone(zero["scenario"]["profit_rate"])
         self.assertEqual(self.client.get("/api/simulation?period=2026-12&price_change=-101").status_code,422)
+    def test_simulation_breakdown_keeps_losses_and_uses_recorded_segments(self):
+        self.product("A")
+        self.product("B")
+        self.save("/api/segments", {"code": "OEM", "name": "受託"})
+        self.save("/api/assign/A/OEM", {})
+        self.period(code="A", sold=80)
+        self.period(code="B", sold=20)
+        self.save("/api/expenses/2026-12", {"period": "2026-12", "fixed_sga": 10000, "interest": 3000})
+        result = self.client.get("/api/simulation?period=2026-12&code=B&price_change=-100").json()
+        products = {row["code"]: row for row in result["rows"]}
+        self.assertEqual(products["A"]["positive_share"], 100)
+        self.assertLess(products["B"]["contribution"], 0)
+        self.assertIsNone(products["B"]["positive_share"])
+        self.assertEqual(result["segments"][0]["name"], "受託")
+        self.assertIsNone(result["segments"][1]["code"])
+        self.assertEqual(sum(item["amount"] for item in result["cost_breakdown"]),
+                         result["scenario"]["sales"] - result["scenario"]["pretax_estimate"])
+        self.assertAlmostEqual(sum(item["share"] for item in result["cost_breakdown"]), 100, delta=0.02)
+        self.assertEqual(result["sales_percent"]["sales"], 100)
+        zero_sales = self.client.get("/api/simulation?period=2026-12&price_change=-100").json()
+        self.assertIsNone(zero_sales["sales_percent"]["sales"])
+        self.assertTrue(all(row["positive_share"] is None for row in zero_sales["rows"]))
+
     def test_simulation_selected_product_supply_and_negative_contribution(self):
         self.product("A");self.product("B")
         self.period(code="A");self.period(code="B")

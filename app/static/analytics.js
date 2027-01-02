@@ -163,9 +163,49 @@
     barChart("report-chart",six.map(x=>monthLabel(x.period)),[{vals:six.map(x=>x.sales),color:colors.blue},{vals:six.map(x=>x.contribution),color:colors.green}],{wide:true});
     horizontal("cost-chart",current.rows.length?costRows:[],"name","value");
   }
+  const pieColors=["#205eb8","#087e6e","#b2641d","#6d4fc4","#b94c6e","#067697","#68673f","#65758a"];
+  const costLabels={cost:"販売分製造原価",variable_sales_total:"変動販売費",fixed_sga:"固定販売管理費",interest:"支払金利"};
+  function renderBreakdown(kind,entries,empty){
+    const sorted=[...entries].sort((a,b)=>b.amount-a.amount);
+    const positive=sorted.filter(row=>row.amount>0);
+    const slices=positive.slice(0,7);
+    const other=positive.slice(7);
+    if(other.length)slices.push({name:"その他",amount:other.reduce((sum,row)=>sum+row.amount,0)});
+    el("sim-"+kind+"-top").textContent=positive.length?
+      "最大："+positive[0].name+" "+yen(positive[0].amount)+"（"+pct(positive[0].share)+"）"+(other.length?" ・円グラフの8件目以降はその他":""):empty;
+    el("sim-"+kind+"-breakdown").innerHTML=sorted.map(row=>{
+      const index=positive.indexOf(row);
+      const swatch=index<0?"":'<span class="sim-swatch sim-slice-'+Math.min(index,7)+'" aria-hidden="true"></span>';
+      return '<tr><td>'+swatch+esc(row.name)+'</td>'+boxCell(fmt(row.amount),sign(row.amount))+boxCell(pct(row.share))+'</tr>';
+    }).join("")||rowEmpty(3,"試算結果なし");
+    const id="sim-"+kind+"-pie";
+    if(!slices.length){emptyChart(id,empty);return;}
+    const graph=canvas(id); if(!graph)return;
+    const {ctx,w,h}=graph,total=slices.reduce((sum,row)=>sum+row.amount,0);
+    const radius=Math.min(w,h)/2-12;
+    let start=-Math.PI/2;
+    slices.forEach(({amount},i)=>{
+      const end=start+amount/total*Math.PI*2;
+      ctx.beginPath();ctx.moveTo(w/2,h/2);ctx.arc(w/2,h/2,radius,start,end);ctx.closePath();
+      ctx.fillStyle=pieColors[i];ctx.fill();
+      if(slices.length>1){ctx.strokeStyle="#fff";ctx.lineWidth=2;ctx.stroke();}
+      start=end;
+    });
+  }
+  function renderSimulationBreakdown(result){
+    const rows=el("sim-group").value==="segments"?result?.segments:result?.rows;
+    renderBreakdown("contribution",(rows??[]).map(row=>({
+      name:row.name??"未分類",amount:row.contribution,share:row.positive_share
+    })),result?"プラスの貢献利益がありません":"試算結果なし");
+    renderBreakdown("cost",(result?.cost_breakdown??[]).map(row=>({
+      ...row,name:costLabels[row.key]
+    })),result?"費用がありません":"試算結果なし");
+  }
+  el("sim-group").addEventListener("change",()=>renderSimulationBreakdown(scenario));
   function renderScenario(res){
     const t=res?.scenario,b=res?.base,d=res?.delta;
     const ok=!!res;
+    renderSimulationBreakdown(res);
     el("sim-kpis").innerHTML=[
       metricBox("変更後 売上",yen(t?.sales),ok?"基準比 "+signed(d.sales)+" 円":"基準月実績が必要"),
       metricBox("変更後 税引前利益",yen(t?.pretax_estimate),ok?"基準比 "+signed(d.pretax_estimate)+" 円":"月次経費が必要",sign(t?.pretax_estimate)),
@@ -173,8 +213,8 @@
       metricBox("変更後 税引前利益率",pct(t?.profit_rate),ok?"基準 "+pct(b.profit_rate):"—",sign(t?.profit_rate))
     ].join("");
     const defs=[["売上高","sales"],["販売数量（個）","sold"],["販売分製造原価","cost"],["変動販売費","variable_sales_total"],["貢献利益","contribution"],["固定販売管理費","fixed_sga"],["営業利益","operating_profit"],["支払金利","interest"],["税引前利益","pretax_estimate"],["営業損益分岐点","break_even"]];
-    el("sim-comparison").innerHTML=ok?defs.map(([label,k])=>'<tr><td>'+esc(label)+'</td>'+boxCell(basis(b[k]))+boxCell(basis(t[k]))+boxCell(signed(d[k]))+'</tr>').join(""):rowEmpty(4,"基準月の実績と月次経費を入力してください");
-    el("sim-items").innerHTML=ok?res.rows.map(r=>'<tr><td>'+esc(r.name)+'</td>'+boxCell(fmt(r.sold))+boxCell(fmt(r.contribution),sign(r.contribution))+boxCell(signed(r.contribution_delta),sign(r.contribution_delta))+boxCell(fmt(r.supply_shortfall),r.supply_shortfall?"negative":"")+'</tr>').join(""):rowEmpty(5,"試算結果なし");
+    el("sim-comparison").innerHTML=ok?defs.map(([label,k])=>'<tr><td>'+esc(label)+'</td>'+boxCell(basis(b[k]))+boxCell(basis(t[k]))+boxCell(signed(d[k]))+boxCell(pct(res.sales_percent[k]))+'</tr>').join(""):rowEmpty(5,"基準月の実績と月次経費を入力してください");
+    el("sim-items").innerHTML=ok?res.rows.map(r=>'<tr><td>'+esc(r.name)+'</td>'+boxCell(fmt(r.sold))+boxCell(fmt(r.contribution),sign(r.contribution))+boxCell(pct(r.contribution_rate))+boxCell(signed(r.contribution_delta),sign(r.contribution_delta))+boxCell(fmt(r.supply_shortfall),r.supply_shortfall?"negative":"")+'</tr>').join(""):rowEmpty(6,"試算結果なし");
     const short=ok?res.rows.filter(r=>r.supply_shortfall>0):[];
     el("sim-warnings").innerHTML=short.length?'<div class="sim-warn">供給不足：'+short.length+'商品・合計'+fmt(short.reduce((a,r)=>a+r.supply_shortfall,0))+'個。追加生産・在庫手配の検討が必要です。</div>':"";
     if(ok)barChart("sim-chart",["売上","貢献利益","税引前利益"],[{vals:[b.sales,b.contribution,b.pretax_estimate],color:colors.gray},{vals:[t.sales,t.contribution,t.pretax_estimate],color:colors.blue}],{wide:true});
