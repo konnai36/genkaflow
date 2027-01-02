@@ -9,6 +9,15 @@ const periodKey="genkaflow.period."+(selectedCompany||"default");
 try { month.value=sessionStorage.getItem(periodKey)||month.value; } catch {}
 month.addEventListener("change",()=>{try{if(month.value)sessionStorage.setItem(periodKey,month.value)}catch{}});
 $("latest-month").onclick=async()=>{try{const latest=await api("latest-month");if(!latest.period)return notice("生産・販売実績がありません");month.value=latest.period;month.dispatchEvent(new Event("change"));}catch(e){notice(e.message,true)}};
+for(const [id,offset] of [["previous-month",-1],["next-month",1]]){
+  $(id).onclick=()=>{
+    const [year,number]=month.value.split("-").map(Number);
+    const index=year*12+number-1+offset;
+    if(!Number.isFinite(index)||index<12000||index>=36000)return;
+    month.value=Math.floor(index/12)+"-"+String(index%12+1).padStart(2,"0");
+    month.dispatchEvent(new Event("change"));
+  };
+}
 const fmt=n=>n===null||n===undefined?"—":new Intl.NumberFormat("ja-JP").format(n);
 const yen=n=>n===null||n===undefined?"—":fmt(n)+" 円";
 const pct=n=>n===null||n===undefined?"—":fmt(n)+"%";

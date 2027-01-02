@@ -9,6 +9,7 @@ from starlette.concurrency import run_in_threadpool
 import base64
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Literal
 from datetime import date
 from . import advice
 from fastapi import FastAPI, HTTPException, Request, Query
@@ -20,6 +21,7 @@ from .calculations import (
     calculate,
     inventory_check,
     simulate_report,
+    simulate_year,
     period_sequence,
     trend_report,
 )
@@ -406,29 +408,45 @@ def adjustments_through(db, period):
 
 def report_data(period, include_segments=False):
     period_value(period)
+    return report_window([period], include_segments)[0]
+
+
+def report_window(periods, include_segments=False, complete_only=False):
+    first, last = periods[0], periods[-1]
     with connect() as db:
         if db.pg:
             db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
         else:
             db.execute("BEGIN")
         products = db.all("SELECT * FROM products ORDER BY code")
-        records = db.all(
-            "SELECT * FROM monthly WHERE period<=? ORDER BY period,code", (period,)
-        )
-        exp = db.one("SELECT * FROM expenses WHERE period=?", (period,))
-        adjustments = adjustments_through(db, period)
-        segments = {
-            row["code"]: row for row in db.all(
-                "SELECT code, segment, name FROM attribution WHERE period=?", (period,)
+        records = db.all("SELECT * FROM monthly WHERE period<=? ORDER BY period,code", (last,))
+        expenses = {
+            row["period"]: row for row in db.all(
+                "SELECT * FROM expenses WHERE period BETWEEN ? AND ?", (first, last)
             )
-        } if include_segments else {}
-    report = calculate(products, records, exp, period, adjustments)
-    if include_segments:
-        for row in report["rows"]:
-            attribution = segments.get(row["code"], {})
-            row["segment"] = attribution.get("segment")
-            row["segment_name"] = attribution.get("name")
-    return report
+        }
+        adjustments = adjustments_through(db, last)
+        segments = {}
+        if include_segments:
+            segments = {
+                (row["period"], row["code"]): row for row in db.all(
+                    "SELECT period,code,segment,name FROM attribution WHERE period BETWEEN ? AND ?",
+                    (first, last),
+                )
+            }
+    if complete_only:
+        activity = {row["period"] for row in records}
+        periods = [period for period in periods if period in expenses and period in activity]
+    reports = []
+    for period in periods:
+        report = calculate(products, records, expenses.get(period), period, adjustments)
+        if include_segments:
+            for row in report["rows"]:
+                attribution = segments.get((period, row["code"]), {})
+                row["segment"] = attribution.get("segment")
+                row["segment_name"] = attribution.get("name")
+        reports.append(report)
+    return reports
 
 
 @app.get("/api/report")
@@ -542,6 +560,7 @@ def export_trend(period: str, months: int = Query(12, ge=1, le=24)):
 def simulation(
     period: str,
     code: str = "",
+    scope: Literal["month", "year"] = "month",
     price_change: int = Query(0, ge=-100, le=300),
     quantity_change: int = Query(0, ge=-100, le=300),
     cost_change: int = Query(0, ge=-100, le=300),
@@ -549,21 +568,26 @@ def simulation(
     fixed_change: int = Query(0, ge=-100, le=300),
     interest_change: int = Query(0, ge=-100, le=300),
 ):
+    conditions = dict(
+        code=code, price_change=price_change, quantity_change=quantity_change,
+        cost_change=cost_change, variable_change=variable_change,
+        fixed_change=fixed_change, interest_change=interest_change,
+    )
+    if scope == "year":
+        if not re.fullmatch(r"[12][0-9]{3}", period):
+            raise HTTPException(422, "年はYYYY形式です")
+        reports = report_window(period_sequence(period + "-12", 12), True, complete_only=True)
+        if not reports:
+            raise HTTPException(409, "生産・販売実績と経費を入力済みの月がありません。")
+        if code and not any(row["code"] == code for report in reports for row in report["rows"]):
+            raise HTTPException(404, "集計対象月に対象商品の実績がありません。")
+        return simulate_year(reports, period, **conditions)
     r = report_data(period, include_segments=True)
     if not r["rows"] or not r["expense_entered"]:
         raise HTTPException(409, "基準月の生産・販売実績と月次経費を入力してください。")
     if code and not any(x["code"] == code for x in r["rows"]):
         raise HTTPException(404, "基準月に対象商品の実績がありません。")
-    return simulate_report(
-        r,
-        code,
-        price_change,
-        quantity_change,
-        cost_change,
-        variable_change,
-        fixed_change,
-        interest_change,
-    )
+    return simulate_report(r, **conditions)
 
 
 @app.get("/api/periods")

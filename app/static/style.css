@@ -344,3 +344,17 @@ input,select{accent-color:var(--company)}
 }
 
 .simulation-results { min-width: 0; }
+
+.period-stepper {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.period-stepper input { width: auto; min-width: 0; }
+#simulation-year { width: 7em; }
+.period-stepper button { padding-inline: 8px; }
+@media screen and (max-width: 650px) {
+  header { flex-wrap: wrap; }
+  .period-control { max-width: 100%; }
+}

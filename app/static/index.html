@@ -14,7 +14,23 @@
 <body>
     <main>
       <header><div><h1 id="page-title">ダッシュボード</h1></div>
-        <div class="period-control"><label for="period" title="表示する月を選びます。前後の月の入力や分析にも使います。">対象年月 ⓘ</label><input type="month" id="period" ><button class="secondary" id="latest-month">最新実績</button></div>
+        <div class="period-control" id="month-control">
+          <label for="period">対象年月</label>
+          <div class="period-stepper">
+            <button class="secondary" id="previous-month" type="button" aria-label="前月" title="前月">◀</button>
+            <input type="month" id="period" min="1000-01" max="2999-12">
+            <button class="secondary" id="next-month" type="button" aria-label="翌月" title="翌月">▶</button>
+            <button class="secondary" id="latest-month" type="button">最新実績</button>
+          </div>
+        </div>
+        <div class="period-control" id="year-control" hidden>
+          <label for="simulation-year">対象年（1〜12月）</label>
+          <div class="period-stepper">
+            <button class="secondary" id="previous-year" type="button" aria-label="前年" title="前年">◀</button>
+            <input type="number" id="simulation-year" min="1000" max="2999" step="1" required>
+            <button class="secondary" id="next-year" type="button" aria-label="翌年" title="翌年">▶</button>
+          </div>
+        </div>
       </header>
       <div id="notice" role="status" aria-live="polite" hidden></div>
       <section class="view" id="advice" hidden>
@@ -80,6 +96,7 @@
         <div id="sim-status" class="inline-status" role="status" aria-live="polite"></div>
         <div class="simulation-layout">
           <article class="panel sim-controls"><h2>シミュレーション条件</h2>
+            <label class="field-label">集計期間<select id="sim-scope"><option value="month">月次</option><option value="year">年間</option></select></label>
             <label class="field-label">対象商品<select id="sim-code"><option value="">全商品</option></select></label>
             <p class="small-label">シナリオ</p>
             <div class="presets"><button class="secondary preset" data-preset="down">慎重</button><button class="secondary preset" data-preset="base">現状</button><button class="secondary preset" data-preset="up">成長</button></div>
