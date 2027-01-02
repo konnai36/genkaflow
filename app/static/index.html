@@ -88,12 +88,30 @@
           </article>
           <div class="simulation-results">
             <div id="sim-kpis" class="metrics sim-metrics"></div>
+            <div class="simulation-breakdown">
+              <article class="panel">
+                <div class="panel-heading"><h2>貢献利益の内訳</h2>
+                  <label>集計単位 <select id="sim-group"><option value="products">商品</option><option value="segments">事業セグメント</option></select></label>
+                </div>
+                <p id="sim-contribution-top" class="sim-breakdown-top"></p>
+                <canvas id="sim-contribution-pie" class="sim-pie" role="img" aria-label="プラスの貢献利益の構成"></canvas>
+                <div class="table-scroll"><table><thead><tr><th>カテゴリ</th><th class="num">貢献利益（円）</th><th class="num">構成比</th></tr></thead><tbody id="sim-contribution-breakdown"></tbody></table></div>
+                <p class="note">構成比はプラスの貢献利益の合計を100%とします。赤字は金額で表示します。事業は実績登録時の区分で集計します。</p>
+              </article>
+              <article class="panel">
+                <h2>費用の内訳</h2>
+                <p id="sim-cost-top" class="sim-breakdown-top"></p>
+                <canvas id="sim-cost-pie" class="sim-pie" role="img" aria-label="試算後の費用構成"></canvas>
+                <div class="table-scroll"><table><thead><tr><th>費用項目</th><th class="num">金額（円）</th><th class="num">構成比</th></tr></thead><tbody id="sim-cost-breakdown"></tbody></table></div>
+                <p class="note">販売分製造原価・変動販売費・固定販売管理費・支払金利の合計を100%とします。</p>
+              </article>
+            </div>
             <article class="panel"><div class="panel-heading"><div><h2>現状と変更後の比較</h2><p>単位：万円</p></div><button class="secondary print-action">印刷・PDF</button></div>
               <div class="chart-legend"><span><i class="legend-dot baseline-dot"></i> 基準実績</span><span><i class="legend-dot scenario-dot"></i> シナリオ</span></div>
               <canvas id="sim-chart" class="sim-canvas" role="img" aria-label="売上・貢献利益・税引前利益シミュレーション比較"></canvas>
-              <div class="table-scroll"><table><thead><tr><th>指標</th><th class="num">基準実績</th><th class="num">変更後</th><th class="num">増減</th></tr></thead><tbody id="sim-comparison"></tbody></table></div>
+              <div class="table-scroll"><table><thead><tr><th>指標</th><th class="num">基準実績</th><th class="num">変更後</th><th class="num">増減</th><th class="num">変更後 対売上比</th></tr></thead><tbody id="sim-comparison"></tbody></table></div>
             </article>
-            <article class="panel"><h2>商品別の影響</h2><div id="sim-warnings"></div><div class="table-scroll"><table><thead><tr><th>商品</th><th class="num">販売数</th><th class="num" title="売上から販売分の製造原価と変動販売費を引いた利益。固定費を払う前の商品ごとの稼ぐ力です。">貢献利益 ⓘ</th><th class="num">貢献利益増減</th><th class="num">供給不足数</th></tr></thead><tbody id="sim-items"></tbody></table></div><p class="note">将来の生産追加は仮定していません。数量増加は需要の仮定であり、販売や利益の実現を保証するものではありません。</p></article>
+            <article class="panel"><h2>商品別の影響</h2><div id="sim-warnings"></div><div class="table-scroll"><table><thead><tr><th>商品</th><th class="num">販売数</th><th class="num" title="売上から販売分の製造原価と変動販売費を引いた利益。固定費を払う前の商品ごとの稼ぐ力です。">貢献利益 ⓘ</th><th class="num">貢献利益率</th><th class="num">貢献利益増減</th><th class="num">供給不足数</th></tr></thead><tbody id="sim-items"></tbody></table></div><p class="note">将来の生産追加は仮定していません。数量増加は需要の仮定であり、販売や利益の実現を保証するものではありません。</p></article>
           </div>
         </div>
       </section>

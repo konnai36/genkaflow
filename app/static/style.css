@@ -315,3 +315,30 @@ input,select{accent-color:var(--company)}
 #comparisons {overflow:auto}
 #quick-review {border-left:4px solid var(--company,var(--blue));padding-left:12px}
 @media(max-width:900px){.consult{display:block}main>header{flex-wrap:wrap}}
+
+.simulation-breakdown {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.simulation-breakdown select { width: auto; }
+.sim-breakdown-top { min-height: 1.4em; margin: 4px 0; font-weight: bold; }
+.sim-pie { display: block; width: 100%; height: 158px; }
+.sim-swatch {
+  display: inline-block;
+  width: 0.8em;
+  height: 0.8em;
+  margin-inline-end: 5px;
+  border-radius: 50%;
+}
+.sim-slice-0 { background: #205eb8; }
+.sim-slice-1 { background: #087e6e; }
+.sim-slice-2 { background: #b2641d; }
+.sim-slice-3 { background: #6d4fc4; }
+.sim-slice-4 { background: #b94c6e; }
+.sim-slice-5 { background: #067697; }
+.sim-slice-6 { background: #68673f; }
+.sim-slice-7 { background: #65758a; }
+@media (max-width: 650px) {
+  .simulation-breakdown { grid-template-columns: 1fr; }
+}
