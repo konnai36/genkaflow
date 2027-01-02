@@ -159,6 +159,28 @@ class ApiTest(unittest.TestCase):
         self.assertIsNone(zero["scenario"]["break_even"])
         self.assertIsNone(zero["scenario"]["profit_rate"])
         self.assertEqual(self.client.get("/api/simulation?period=2026-12&price_change=-101").status_code,422)
+    def test_annual_simulation_sums_complete_months_and_recalculates_ratios(self):
+        self.product("A")
+        self.period("2026-01", sold=40)
+        self.period("2026-02", sold=25)
+        self.period("2026-03", sold=10)
+        for period, cost in (("2026-01", 1001), ("2026-02", 3001), ("2026-04", 5500)):
+            self.save(f"/api/expenses/{period}", {"period": period, "fixed_sga": cost, "interest": 101})
+        params = {"quantity_change": 10, "price_change": 5, "fixed_change": 10, "code": "A"}
+        result = self.client.get("/api/simulation", params={"scope": "year", "period": "2026", **params})
+        self.assertEqual(result.status_code, 200)
+        annual = result.json()
+        self.assertEqual(annual["included_months"], ["2026-01", "2026-02"])
+        months = [self.client.get("/api/simulation", params={"period": period, **params}).json()
+                  for period in annual["included_months"]]
+        for key in ("sold", "sales", "contribution", "fixed_sga", "pretax_estimate"):
+            self.assertEqual(annual["scenario"][key], sum(month["scenario"][key] for month in months))
+        sales = annual["scenario"]["sales"]
+        self.assertEqual(annual["scenario"]["profit_rate"], round(annual["scenario"]["pretax_estimate"] / sales * 100, 2))
+        self.assertEqual(annual["rows"][0]["positive_share"], 100)
+        self.assertEqual(self.client.get("/api/simulation?scope=year&period=2025").status_code, 409)
+        self.assertEqual(self.client.get("/api/simulation?scope=year&period=2026-01").status_code, 422)
+
     def test_simulation_breakdown_keeps_losses_and_uses_recorded_segments(self):
         self.product("A")
         self.product("B")

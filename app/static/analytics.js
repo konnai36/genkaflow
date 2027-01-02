@@ -220,21 +220,41 @@
     if(ok)barChart("sim-chart",["売上","貢献利益","税引前利益"],[{vals:[b.sales,b.contribution,b.pretax_estimate],color:colors.gray},{vals:[t.sales,t.contribution,t.pretax_estimate],color:colors.blue}],{wide:true});
     else emptyChart("sim-chart","基準月のデータが必要です");
   }
+  const scope=el("sim-scope"), year=el("simulation-year"), simCode=el("sim-code");
+  function setSimulationProducts(rows,selected=""){
+    simCode.replaceChildren(new Option("全商品",""), ...rows.map(row=>new Option(row.name,row.code)));
+    if(rows.some(row=>row.code===selected))simCode.value=selected;
+  }
+  function syncPeriodControls(){
+    const yearly=active==="simulation"&&scope.value==="year";
+    el("month-control").hidden=yearly;
+    el("year-control").hidden=!yearly;
+  }
   function scheduleSimulation(){
     clearTimeout(timer);const turn=++requestCounter;
-    if(!current||!current.rows.length||!current.expense_entered){
-      scenario=null;const status=el("sim-status");status.className="inline-status warn";status.textContent="基準月の生産・販売実績と月次経費を登録してください。";
+    const yearly=scope.value==="year";
+    const period=yearly?year.value:current?.period;
+    if(yearly?!year.validity.valid:(!current?.rows.length||!current.expense_entered)){
+      scenario=null;const status=el("sim-status");status.className="inline-status warn";
+      status.textContent=yearly?"対象年は1000〜2999年で入力してください。":"基準月の生産・販売実績と月次経費を登録してください。";
       renderScenario(null);return;
     }
     const status=el("sim-status");
-    status.className="inline-status";status.textContent=current.period+" の実績を基準に試算中…";
+    status.className="inline-status";status.textContent=period+(yearly?"年":"")+" の実績を基準に試算中…";
     timer=setTimeout(async()=>{
-      const query=new URLSearchParams({period:current.period,code:el("sim-code").value});
+      const query=new URLSearchParams({period,scope:scope.value,code:simCode.value});
       controls.forEach(([key])=>query.set(key,el("num-"+key).value));
       try{
         const result=await api("simulation?"+query.toString());
         if(turn!==requestCounter)return;
-        scenario=result;status.textContent=result.period+" の実績を基準に算定。実績は更新されません。";renderScenario(result);
+        scenario=result;
+        if(yearly){
+          setSimulationProducts(result.rows,result.code);
+          const included=result.included_months;
+          status.className=included.length===12?"inline-status":"inline-status warn";
+          status.textContent=result.period+"年（1〜12月）・集計 "+included.length+"/12か月｜"+included.map(p=>Number(p.slice(5))+"月").join("、");
+        }else status.textContent=result.period+" の実績を基準に算定。実績は更新されません。";
+        renderScenario(result);
       }catch(e){if(turn===requestCounter){scenario=null;status.className="inline-status warn";status.textContent=e.message;renderScenario(null)}}
     },140);
   }
@@ -250,7 +270,33 @@
       controls.forEach(([k],i)=>setControl(k,vals[i]));scheduleSimulation();
     }));
     el("sim-reset").addEventListener("click",()=>{controls.forEach(([k])=>setControl(k,0));el("sim-code").value="";scheduleSimulation()});
-    el("sim-code").addEventListener("change",scheduleSimulation);
+    simCode.addEventListener("change",scheduleSimulation);
+    scope.addEventListener("change",()=>{
+      if(scope.value==="year"){
+        if(!year.value)year.value=month.value.slice(0,4);
+        setSimulationProducts([]);
+      }else setSimulationProducts(current?.rows??[]);
+      scenario=null;
+      syncPeriodControls();
+      renderScenario(null);
+      scheduleSimulation();
+    });
+    function selectYear(){
+      setSimulationProducts([]);
+      scenario=null;
+      renderScenario(null);
+      scheduleSimulation();
+    }
+    year.addEventListener("change",selectYear);
+    for(const [id,offset] of [["previous-year",-1],["next-year",1]]){
+      el(id).onclick=()=>{
+        const next=year.valueAsNumber+offset;
+        if(next>=1000&&next<=2999){
+          year.value=next;
+          selectYear();
+        }
+      };
+    }
     document.querySelectorAll(".jump").forEach(b=>b.addEventListener("click",()=>{location.hash="view="+b.dataset.target;window.scrollTo(0,0)}));
     document.querySelectorAll(".print-action").forEach(b=>b.addEventListener("click",()=>window.print()));
   }
@@ -260,13 +306,13 @@
     if(active==="simulation")renderScenario(scenario);
   }
   window.GenkaAnalytics={
-    show(v){active=v;drawActive();if(v==="simulation")scheduleSimulation()},
+    show(v){active=v;syncPeriodControls();drawActive();if(v==="simulation")scheduleSimulation()},
     update(r,history){
       const changed=current?.period!==r.period;current=r;hist=history;
-      const code=el("sim-code"),selected=code.value;
-      code.innerHTML='<option value="">全商品</option>'+r.rows.map(x=>'<option value="'+esc(x.code)+'">'+esc(x.name)+'</option>').join("");
-      if(!changed&&r.rows.some(x=>x.code===selected))code.value=selected;
-      if(changed){controls.forEach(([k])=>setControl(k,0));scenario=null;++requestCounter}
+      if(scope.value==="month"){
+        setSimulationProducts(r.rows,changed?"":simCode.value);
+        if(changed){controls.forEach(([k])=>setControl(k,0));scenario=null;++requestCounter}
+      }
       drawActive();if(active==="simulation")scheduleSimulation();
     }
   };

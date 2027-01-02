@@ -91,6 +91,35 @@ def simulate_report(
         change(base["fixed_sga"], fixed_change),
         change(base["interest"], interest_change),
     )
+    return simulation_result(report["period"], code, scenario_rows, base, total)
+
+
+def simulate_year(reports, year, **conditions):
+    monthly = [simulate_report(report, **conditions) for report in reports]
+    fields = ("sold", "sales", "cost", "variable_sales_total", "contribution", "fixed_sga", "interest")
+    totals = []
+    for key in ("base", "scenario"):
+        total = {field: sum(result[key][field] for result in monthly) for field in fields}
+        totals.append(profit_totals(total, total["fixed_sga"], total["interest"]))
+
+    source_rows = [row for result in monthly for row in result["rows"]]
+    products = {}
+    for row in source_rows:
+        product = products.setdefault(row["code"], {"code": row["code"], "name": row["name"]})
+        for key in ("sold", "sales", "contribution", "base_contribution", "supply_shortfall"):
+            product[key] = product.get(key, 0) + row[key]
+    for product in products.values():
+        product["contribution_rate"] = rate(product["contribution"], product["sales"])
+        product["contribution_delta"] = product["contribution"] - product["base_contribution"]
+
+    return {
+        **simulation_result(str(year), conditions.get("code", ""), list(products.values()),
+                            *totals, segment_rows=source_rows),
+        "included_months": [report["period"] for report in reports],
+    }
+
+
+def simulation_result(period, code, scenario_rows, base, total, segment_rows=None):
     keys = (
         "sold",
         "sales",
@@ -110,7 +139,7 @@ def simulate_report(
         for k in keys
     }
     groups = {}
-    for row in scenario_rows:
+    for row in scenario_rows if segment_rows is None else segment_rows:
         segment = row["segment"]
         group = groups.setdefault(segment, {
             "code": segment,
@@ -137,7 +166,7 @@ def simulate_report(
         "cost_breakdown": cost_breakdown,
         "sales_percent": {key: rate(total[key], total["sales"]) for key in keys
                           if key not in {"sold", "contribution_rate", "profit_rate"} and total[key] is not None},
-        "period": report["period"],
+        "period": period,
         "code": code,
         "base": {k: base[k] for k in keys},
         "scenario": total,
